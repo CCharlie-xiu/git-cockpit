@@ -1,3 +1,4 @@
+2026-11-30 | change | Pages 重构：media-frame 16/10 contain；hero/mission-map 拆图；防闪白；炭灰质感；kbd/安装提示/页脚
 2026-11-30 | change | Pages 样式修复：CSS/JS 缓存戳 ?v=20261130c；.nojekyll；中文标题去掉 11ch；按钮强制白底
 2026-11-30 | change | Pages 参照 dovetail.com/enterprise 重设计：纯黑左对齐 Hero、白底主按钮、左功能列表+右大图
 2026-11-30 | change | Pages 整页重设计：居中品牌 Hero + 全宽真机截图主角；Schibsted Grotesk / Source Serif；去霓虹侧栏模板
