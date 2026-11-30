@@ -1,184 +1,242 @@
 <!DOCTYPE html>
-<html lang="zh-Hans" data-type="software">
+<html lang="zh-Hans">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="page-type" content="software" />
-  <meta name="site-kind" content="software" />
   <title>Git 驾驶舱</title>
-  <meta name="description" content="macOS 原生本地 Git 作战地图：扫仓、落点、风场、窗口调度。" />
+  <meta name="description" content="macOS 原生本地 Git 作战地图：扫仓、落点、风场、窗口调度与指令磁贴。" />
   <meta property="og:title" content="Git 驾驶舱" />
   <meta property="og:description" content="把本地仓库摊在地图上，一屏完成日常作战。" />
-  <meta property="og:image" content="assets/shot-map-real.png" />
+  <meta property="og:image" content="assets/hero-window.png" />
   <link rel="icon" href="assets/icon.png" type="image/png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261130c" />
+  <!-- 关键闪白：在外链 CSS 前先把画布刷成深色 -->
+  <style>
+    html, body { background: #0B0D10; color: #E8ECF1; }
+  </style>
+  <link rel="stylesheet" href="styles.css?v=20261130d" />
 </head>
 <body>
-  <div class="grid-bg" aria-hidden="true"></div>
-
-  <header class="nav">
+  <header class="site-nav">
     <a class="brand" href="#top">
-      <img src="assets/icon.png" width="22" height="22" alt="" />
-      Git 驾驶舱
+      <img src="assets/icon.png" width="24" height="24" alt="" />
+      <span>Git 驾驶舱</span>
     </a>
-    <nav class="nav-links">
-      <a href="#product">产品</a>
-      <a href="#features">能力</a>
+    <nav class="nav-links" aria-label="页面导航">
+      <a href="#map">地图</a>
+      <a href="#commands">指令</a>
+      <a href="#dispatch">调度</a>
       <a href="#download">下载</a>
     </nav>
     <div class="nav-end">
-      <a class="text-link" href="https://github.com/CCharlie-xiu/git-cockpit" target="_blank" rel="noopener">源码</a>
-      <a class="btn btn-light btn-sm" href="download/git-cockpit-latest.zip">下载</a>
+      <a class="link-quiet" href="https://github.com/CCharlie-xiu/git-cockpit" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn-primary btn-sm" href="download/git-cockpit-latest.zip">下载 macOS 版 (v0.2.0)</a>
     </div>
   </header>
 
   <main id="top">
     <section class="hero">
-      <p class="eyebrow">macOS · Native · Local-first</p>
-      <h1>把本地仓库<br />摊在地图上</h1>
-      <p class="lede">
-        原生 Swift 驾驶舱：自动扫仓、城市落点、风场与飞线，再加窗口调度与指令磁贴。
-        安全留在本机，打开就能作战。
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-light" href="download/git-cockpit-latest.zip">下载 macOS 版</a>
-        <a class="btn btn-ghost" href="https://github.com/CCharlie-xiu/git-cockpit" target="_blank" rel="noopener">查看源码</a>
-      </div>
-      <p class="meta">v0.2.0 · macOS 14+ Universal · 约 3.6 MB</p>
-    </section>
-
-    <section class="hero-visual" id="product" aria-label="产品界面">
-      <img
-        src="assets/shot-map-real.png"
-        width="2200"
-        height="1456"
-        alt="Git 驾驶舱真机界面：POI 落点、实时动态与风场粒子"
-      />
-    </section>
-
-    <section class="strip">
-      <p>SwiftUI + AppKit · MapLibre · Open-Meteo 风场 · 本地 Git status / log</p>
-    </section>
-
-    <section class="features" id="features">
-      <div class="features-copy">
-        <h2>一屏看清，少切窗口</h2>
-        <p>复杂的桌面节奏压成三个主视图——地图管仓，磁贴管连招，调度管焦点。</p>
+      <div class="hero-copy">
+        <p class="eyebrow">macOS 14+ · Universal · Local-first</p>
+        <h1>Git 驾驶舱</h1>
+        <p class="lede">把本地仓库摊在地图上。扫仓、落点、风场，再加窗口调度与指令磁贴——一屏完成日常作战。</p>
         <div class="cta-row">
-          <a class="btn btn-light" href="download/git-cockpit-latest.zip">下载 macOS 版</a>
-          <a class="btn btn-ghost" href="https://github.com/CCharlie-xiu/git-cockpit/releases" target="_blank" rel="noopener">Changelog</a>
+          <a class="btn btn-primary" href="download/git-cockpit-latest.zip">下载 macOS 版 (v0.2.0)</a>
+          <a class="btn btn-ghost" href="https://github.com/CCharlie-xiu/git-cockpit" target="_blank" rel="noopener">GitHub</a>
         </div>
+        <p class="meta">约 3.6 MB · 解压即用 · Apple Silicon / Intel</p>
+      </div>
+      <figure class="media-frame hero-media">
+        <img
+          src="assets/hero-window.png"
+          width="2200"
+          height="1456"
+          alt="Git 驾驶舱窗口全貌：地图、POI 与风场"
+        />
+      </figure>
+    </section>
+
+    <section class="feature-switch" id="map">
+      <div class="feature-head">
+        <p class="eyebrow">能力</p>
+        <h2>三个主视图，覆盖日常调度</h2>
+        <p class="sub">左侧切换，右侧始终展示完整横向窗口（不被裁切）。</p>
       </div>
 
-      <div class="feature-stage">
-        <div class="feature-list" role="tablist" aria-label="能力切换">
-          <button class="feature-item on" role="tab" aria-selected="true" data-tab="map">
+      <div class="feature-layout">
+        <div class="feature-tabs" role="tablist" aria-label="能力切换">
+          <button class="tab on" role="tab" aria-selected="true" data-tab="map" id="tab-map">
+            <span class="tab-kicker">01</span>
             <strong>Mission Map</strong>
-            <span>扫仓落点、KPI、风场与实时提交，点选飞入抽屉。</span>
+            <span>扫仓落点、KPI、风场与实时提交；点选飞入抽屉。</span>
           </button>
-          <button class="feature-item" role="tab" aria-selected="false" data-tab="launcher">
+          <button class="tab" role="tab" aria-selected="false" data-tab="commands" id="tab-commands">
+            <span class="tab-kicker">02</span>
             <strong>Action Magnets</strong>
-            <span>宏 / Shell / 快捷指令做成磁贴，步骤核对后一键触发。</span>
+            <span>宏 / Shell / 快捷指令做成磁贴，步骤核对后触发。</span>
           </button>
-          <button class="feature-item" role="tab" aria-selected="false" data-tab="windows">
+          <button class="tab" role="tab" aria-selected="false" data-tab="dispatch" id="tab-dispatch">
+            <span class="tab-kicker">03</span>
             <strong>Window Dispatch</strong>
-            <span><kbd>⌥Space</kbd> 唤起，<kbd>⌘1</kbd>–<kbd>9</kbd> 直达；与地图保活共存。</span>
+            <span><kbd>⌥</kbd><kbd>Space</kbd> 全局唤起，<kbd>⌘</kbd><kbd>1</kbd>–<kbd>9</kbd> 直达。</span>
           </button>
         </div>
 
-        <div class="feature-panel">
-          <div class="panel on" data-panel="map">
-            <img src="assets/shot-map-real.png" alt="Mission Map 真机截图" width="2200" height="1456" />
-          </div>
-          <div class="panel" data-panel="launcher" hidden>
-            <div class="mock mock-launcher">
-              <div class="mock-bar">Action Magnets</div>
-              <div class="mock-grid">
-                <div><b>晨间开工</b><small>⌥1 · 触发</small></div>
-                <div class="active"><b>扫脏仓库</b><small>⌥2 · 查看步骤</small></div>
-                <div><b>窗口置顶</b><small>⌥3 · 触发</small></div>
-                <div><b>部署预检</b><small>⌥4 · 触发</small></div>
+        <div class="feature-stage">
+          <article class="pane on" id="pane-map" data-pane="map" role="tabpanel">
+            <figure class="media-frame">
+              <img
+                src="assets/mission-map.png"
+                width="2200"
+                height="1456"
+                alt="Mission Map：KPI、POI 列表与仓库抽屉（可替换独立截图）"
+              />
+            </figure>
+            <ul class="bullets">
+              <li>暗色底图 · 3D 建筑 · 风场与飞线</li>
+              <li>KPI：资料库 / 活动提交 / 待处理</li>
+              <li>嵌套仓库深度扫描，按需拉取 log</li>
+            </ul>
+          </article>
+
+          <article class="pane" id="pane-commands" data-pane="commands" role="tabpanel" hidden>
+            <figure class="media-frame media-frame--mock">
+              <div class="mock-ui mock-commands" aria-label="Action Magnets 界面示意">
+                <header class="mock-chrome">
+                  <i></i><i></i><i></i>
+                  <span>Action Magnets</span>
+                </header>
+                <div class="mock-body">
+                  <div class="magnet"><span>⌥1</span><b>晨间开工连招</b><em>触发</em></div>
+                  <div class="magnet on"><span>⌥2</span><b>扫脏仓库</b><em>查看步骤</em></div>
+                  <div class="magnet"><span>⌥3</span><b>窗口置顶</b><em>触发</em></div>
+                  <div class="magnet"><span>⌥4</span><b>部署预检</b><em>触发</em></div>
+                  <aside>
+                    <h3>扫脏仓库</h3>
+                    <ol>
+                      <li>选定扫描根目录</li>
+                      <li>跑 git status</li>
+                      <li>汇总 dirty / ahead</li>
+                    </ol>
+                    <button type="button" disabled>立即触发</button>
+                  </aside>
+                </div>
               </div>
-              <aside>
-                <h4>扫脏仓库</h4>
-                <ol>
-                  <li>选定扫描根目录</li>
-                  <li>跑 git status</li>
-                  <li>汇总 dirty / ahead</li>
-                </ol>
-              </aside>
-            </div>
-          </div>
-          <div class="panel" data-panel="windows" hidden>
-            <div class="mock mock-windows">
-              <div class="mock-bar">窗口调度</div>
-              <div class="win-grid">
-                <div class="on"><b>Terminal</b><small>build</small></div>
-                <div><b>Safari</b><small>docs</small></div>
-                <div><b>Notes</b><small>checklist</small></div>
-                <div><b>Preview</b><small>icon.png</small></div>
-                <div><b>TextEdit</b><small>changelog</small></div>
-                <div><b>Settings</b><small>Accessibility</small></div>
+            </figure>
+            <ul class="bullets">
+              <li><kbd>⌘</kbd><kbd>K</kbd> 搜索动作 / 协议 / 场景</li>
+              <li>快捷键磁贴，方向键浏览</li>
+              <li>交互步骤清单，防止漏检</li>
+            </ul>
+          </article>
+
+          <article class="pane" id="pane-dispatch" data-pane="dispatch" role="tabpanel" hidden>
+            <figure class="media-frame media-frame--mock">
+              <div class="mock-ui mock-dispatch" aria-label="Window Dispatch 界面示意">
+                <header class="mock-chrome">
+                  <i></i><i></i><i></i>
+                  <span>窗口调度</span>
+                </header>
+                <div class="mock-body wins">
+                  <div class="wcard on"><b>Terminal</b><small>build · 1280×800</small></div>
+                  <div class="wcard"><b>Safari</b><small>docs · 1440×900</small></div>
+                  <div class="wcard"><b>Notes</b><small>release checklist</small></div>
+                  <div class="wcard"><b>Preview</b><small>icon.png</small></div>
+                  <div class="wcard"><b>TextEdit</b><small>changelog.md</small></div>
+                  <div class="wcard"><b>System Settings</b><small>Accessibility</small></div>
+                </div>
               </div>
-            </div>
-          </div>
+            </figure>
+            <ul class="bullets">
+              <li><kbd>⌥</kbd><kbd>Space</kbd> 全局唤起并聚焦搜索</li>
+              <li><kbd>⌘</kbd><kbd>1</kbd>–<kbd>9</kbd> 直达前九窗</li>
+              <li>与地图页保活共存，无白闪</li>
+            </ul>
+          </article>
         </div>
       </div>
     </section>
 
-    <section class="proof">
-      <h2>为桌面节奏设计，不为演示页堆效果</h2>
-      <div class="proof-grid">
+    <!-- 兼容旧锚点：#commands / #dispatch 滚到同一能力区并激活对应 Tab -->
+    <div id="commands" class="anchor-alias" aria-hidden="true"></div>
+    <div id="dispatch" class="anchor-alias" aria-hidden="true"></div>
+
+    <section class="stack" id="stack">
+      <p class="eyebrow">Built for the desk</p>
+      <h2>原生 Swift · 暗色质感 · 本地优先</h2>
+      <div class="stack-grid">
         <article>
-          <h3>原生进程</h3>
-          <p>SwiftUI + AppKit，常驻侧栏与 vibrancy 走系统层，不是套壳浏览器。</p>
+          <div class="ico" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <rect x="3.5" y="6.5" width="17" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M8 6.5V5h8v1.5" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M8 12h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <span class="tag">Runtime</span>
+          <h3>SwiftUI + AppKit</h3>
+          <p>非 Electron。常驻侧栏、vibrancy 与窗口层级走系统层。</p>
         </article>
         <article>
-          <h3>真风场</h3>
-          <p>Open-Meteo 网格采样，粒子叠在 MapLibre 暗色底图上，切页回来也不会消失。</p>
+          <div class="ico" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M4 12h16M12 4c2.5 2.8 2.5 13.2 0 16M12 4c-2.5 2.8-2.5 13.2 0 16" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <span class="tag">Map</span>
+          <h3>MapLibre</h3>
+          <p>免 Key 底图，GeoJSON 撒点；Open-Meteo 风场粒子叠加。</p>
         </article>
         <article>
-          <h3>本地优先</h3>
-          <p>仓库路径与提交留在本机。演示页截图使用脱敏假数据。</p>
-        </article>
-        <article>
-          <h3>一键出口</h3>
-          <p>抽屉直达访达、远程、Cursor、终端，少在桌面里迷路。</p>
+          <div class="ico" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M7 20V9.5L12 4.5l5 5V20" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+              <path d="M10 20v-5h4v5" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <span class="tag">Git</span>
+          <h3>Git 实况</h3>
+          <p>status / log 按需刷新，脏仓与 ahead/behind 进 KPI。</p>
         </article>
       </div>
     </section>
 
     <section class="download" id="download">
-      <p class="eyebrow">Get the app</p>
-      <h2>下载 Git 驾驶舱</h2>
-      <p class="lede narrow">解压打开 <code>git驾驶舱.app</code>。首次若被拦截，到「隐私与安全性」选择仍要打开。</p>
-      <div class="cta-row">
-        <a class="btn btn-light" href="download/git-cockpit-latest.zip">下载 macOS 版 (v0.2.0)</a>
-        <a class="btn btn-ghost" href="https://github.com/CCharlie-xiu/git-cockpit/releases" target="_blank" rel="noopener">Releases</a>
+      <div class="download-card">
+        <img class="dl-icon" src="assets/icon.png" width="72" height="72" alt="Git 驾驶舱图标" />
+        <div class="dl-body">
+          <h2>下载 Git 驾驶舱</h2>
+          <p class="dl-meta">v0.2.0 · 约 3.6 MB · macOS 14+ · Universal</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="download/git-cockpit-latest.zip">下载 macOS 版 (v0.2.0)</a>
+            <a class="btn btn-ghost" href="https://github.com/CCharlie-xiu/git-cockpit" target="_blank" rel="noopener">GitHub</a>
+            <a class="btn btn-ghost" href="https://github.com/CCharlie-xiu/git-cockpit/releases" target="_blank" rel="noopener">Changelog</a>
+          </div>
+
+          <div class="install-tip">
+            <strong>首次安装提示（Gatekeeper）</strong>
+            <p>若系统提示无法打开：打开「系统设置 → 隐私与安全性」，选择「仍要打开」。</p>
+            <p>开发者也可在终端执行：</p>
+            <pre><code id="xattr-cmd">xattr -cr "/Applications/git驾驶舱.app"</code><button type="button" class="copy" data-copy="xattr-cmd">复制</button></pre>
+            <p class="tip-note">窗口标题显示需「屏幕录制」；精确置顶需「辅助功能」。</p>
+          </div>
+        </div>
       </div>
-      <details class="tip">
-        <summary>开发者：清除隔离属性</summary>
-        <pre><code id="xattr-cmd">xattr -cr "/Applications/git驾驶舱.app"</code><button type="button" class="copy" data-copy="xattr-cmd">复制</button></pre>
-      </details>
     </section>
   </main>
 
-  <footer class="foot">
+  <footer class="site-foot">
     <div class="foot-brand">
       <img src="assets/icon.png" width="18" height="18" alt="" />
-      Git 驾驶舱
+      <span>Git 驾驶舱</span>
     </div>
     <nav>
-      <a href="https://github.com/CCharlie-xiu/git-cockpit" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/CCharlie-xiu" target="_blank" rel="noopener">GitHub 主页</a>
       <a href="https://github.com/CCharlie-xiu/git-cockpit/releases" target="_blank" rel="noopener">Releases</a>
-      <a href="https://github.com/CCharlie-xiu/git-cockpit/issues" target="_blank" rel="noopener">Issues</a>
-      <a href="https://github.com/CCharlie-xiu" target="_blank" rel="noopener">CCharlie-xiu</a>
+      <a href="https://github.com/CCharlie-xiu/git-cockpit/issues" target="_blank" rel="noopener">提交反馈</a>
     </nav>
   </footer>
 
-  <script src="site.js?v=20261130c"></script>
+  <script src="site.js?v=20261130d"></script>
 </body>
 </html>

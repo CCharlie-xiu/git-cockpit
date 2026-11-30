@@ -1,6 +1,6 @@
 (() => {
-  const tabs = [...document.querySelectorAll(".feature-item")];
-  const panels = [...document.querySelectorAll(".feature-panel .panel")];
+  const tabs = [...document.querySelectorAll(".feature-tabs .tab")];
+  const panes = [...document.querySelectorAll(".feature-stage .pane")];
 
   function activate(name) {
     tabs.forEach((tab) => {
@@ -8,15 +8,30 @@
       tab.classList.toggle("on", on);
       tab.setAttribute("aria-selected", on ? "true" : "false");
     });
-    panels.forEach((panel) => {
-      const on = panel.dataset.panel === name;
-      panel.classList.toggle("on", on);
-      panel.hidden = !on;
+    panes.forEach((pane) => {
+      const on = pane.dataset.pane === name;
+      pane.classList.toggle("on", on);
+      pane.hidden = !on;
     });
   }
 
   tabs.forEach((tab) => {
-    tab.addEventListener("click", () => activate(tab.dataset.tab));
+    tab.addEventListener("click", () => {
+      activate(tab.dataset.tab);
+      history.replaceState(null, "", "#" + tab.dataset.tab);
+    });
+  });
+
+  const hash = (location.hash || "").replace("#", "");
+  if (hash === "commands" || hash === "dispatch" || hash === "map") {
+    activate(hash === "commands" ? "commands" : hash === "dispatch" ? "dispatch" : "map");
+  }
+
+  window.addEventListener("hashchange", () => {
+    const h = (location.hash || "").replace("#", "");
+    if (h === "commands") activate("commands");
+    else if (h === "dispatch") activate("dispatch");
+    else if (h === "map") activate("map");
   });
 
   document.querySelectorAll("[data-copy]").forEach((btn) => {
