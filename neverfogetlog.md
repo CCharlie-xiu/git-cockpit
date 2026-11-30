@@ -1,3 +1,5 @@
+2026-11-30 | change | Pages Hero 换真机截图 docs/assets/shot-map-real.png（demo 脱敏 + 风场可见）
+2026-11-30 | change | 风场：setSuspended 恢复时清除 canvas 内联 opacity=0（此前切页后粒子不可见）
 2026-11-30 | change | Pages 产品页去霓虹/整屏空白：炭灰质感 + Tab 真机感 UI 示意 + Gatekeeper 提示/页脚 Releases·Issues
 2026-11-30 | change | 发布包 dist/git驾驶舱-0.2.0-20261130.zip（+ latest）；version 0.2.0 build 20261130；package.sh
 2026-11-30 | change | AppIcon 换 3D 哑光 yoke+git branch 雕塑风；AppIcon-1024.png → icns

@@ -477,8 +477,9 @@ final class GitProjectCatalog: ObservableObject {
     }
 
     private func apply(_ built: [GitProject]) {
-        projects = built
-        activityFeed = built.flatMap(\.recentCommits)
+        let display = built.map(MarketingDemo.scrubIfNeeded)
+        projects = display
+        activityFeed = display.flatMap(\.recentCommits)
             .sorted { $0.date > $1.date }
             .prefix(40)
             .map { $0 }
@@ -534,7 +535,7 @@ final class GitProjectCatalog: ObservableObject {
 
         guard !Task.isCancelled else { return }
         guard let i = projects.firstIndex(where: { $0.id == projectID }) else { return }
-        projects[i] = updated
+        projects[i] = MarketingDemo.scrubIfNeeded(updated)
         activityFeed = projects.flatMap(\.recentCommits)
             .sorted { $0.date > $1.date }
             .prefix(40)

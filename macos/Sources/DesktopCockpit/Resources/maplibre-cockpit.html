@@ -2082,7 +2082,11 @@
     function startWindLoop() {
       if (windRaf) return;
       windLastTs = 0;
-      if (windCanvas) windCanvas.classList.add('on');
+      if (windCanvas) {
+        // 清掉 setSuspended 留下的内联 opacity，否则会压过 #wind-layer.on
+        windCanvas.style.opacity = '';
+        windCanvas.classList.add('on');
+      }
       windRaf = requestAnimationFrame(tickWind);
     }
 
@@ -2313,6 +2317,9 @@
           const layer = document.getElementById('wind-layer');
           if (layer) layer.style.opacity = '0';
         } else if (ready) {
+          const layer = document.getElementById('wind-layer');
+          // 必须清内联 opacity；否则 #wind-layer.on 永远盖不过 style.opacity=0
+          if (layer) layer.style.opacity = '';
           if (windOn) applyWind(true);
           if (arcsOn) startArcSystem();
         }

@@ -7,7 +7,7 @@
   <meta name="description" content="macOS 原生应用：地图落点、仓库扫描、窗口调度与指令磁贴。本地优先。" />
   <meta property="og:title" content="Git 驾驶舱" />
   <meta property="og:description" content="把本地 Git 仓库摊在地图上，一屏调度提交、窗口与指令。" />
-  <meta property="og:image" content="assets/icon.png" />
+  <meta property="og:image" content="assets/shot-map-real.png" />
   <link rel="icon" href="assets/icon.png" type="image/png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -30,7 +30,7 @@
       <div class="hero-copy">
         <p class="eyebrow">macOS 14+ · Universal · Local-first</p>
         <h1>Git 驾驶舱</h1>
-        <p class="lede">本地仓库摊在地图上。扫仓、落点、窗口调度与指令磁贴，一屏完成日常作战。</p>
+        <p class="lede">本地仓库摊在地图上。扫仓、落点、风场、窗口调度与指令磁贴，一屏完成日常作战。</p>
         <div class="cta-row">
           <a class="btn primary" href="download/git-cockpit-latest.zip">下载 macOS 版 (v0.2.0)</a>
           <a class="btn ghost" href="https://github.com/CCharlie-xiu/git-cockpit" target="_blank" rel="noopener">查看源码</a>
@@ -38,74 +38,16 @@
         <p class="meta">约 3.6 MB · 解压即用 · Apple Silicon / Intel</p>
       </div>
 
-      <div class="hero-stage" aria-hidden="false">
-        <div class="mac-window">
-          <div class="mac-chrome">
-            <i class="dot r"></i><i class="dot y"></i><i class="dot g"></i>
-            <span class="mac-title">Git 驾驶舱</span>
-          </div>
-          <div class="app-shell" data-panel="map">
-            <aside class="rail">
-              <span class="rail-item on" title="地图"></span>
-              <span class="rail-item" title="指令"></span>
-              <span class="rail-item" title="应用"></span>
-              <span class="rail-item" title="窗口"></span>
-              <span class="rail-item bottom" title="设置"></span>
-            </aside>
-            <div class="app-main">
-              <div class="kpi">
-                <span><b>42</b> 资料库</span>
-                <span><b>28</b> 活动提交</span>
-                <span><b>7</b> 待处理</span>
-                <input class="search" readonly value="搜索项目 / 基地 / 远程" />
-              </div>
-              <div class="map-body">
-                <div class="panel left">
-                  <header>POI · 基地落点</header>
-                  <ul>
-                    <li><em>alpha-core</em><small>杭州 · 云谷</small><i>LAB</i></li>
-                    <li class="active"><em>nexus-deploy</em><small>上海 · 张江</small><i>核心</i></li>
-                    <li><em>aurora-web</em><small>深圳 · 南山</small><i>LAB</i></li>
-                    <li><em>signal-kit</em><small>新加坡 · 滨海湾</small><i>永存</i></li>
-                    <li><em>atlas-ops</em><small>东京 · 涩谷</small><i>LAB</i></li>
-                  </ul>
-                </div>
-                <div class="map-canvas">
-                  <div class="grid-lines"></div>
-                  <div class="beacon b1">6</div>
-                  <div class="beacon b2 on">4</div>
-                  <div class="beacon b3">3</div>
-                  <div class="beacon b4">2</div>
-                  <div class="fly"></div>
-                </div>
-                <div class="panel right">
-                  <header>实时动态</header>
-                  <ul class="feed">
-                    <li><code>a1b2c3d</code> feat: sync map beacons <small>demo.dev · 2m</small></li>
-                    <li><code>e4f5a6b</code> fix: drawer padding <small>demo.dev · 18m</small></li>
-                    <li><code>c7d8e9f</code> chore: bump cache v2 <small>demo.dev · 1h</small></li>
-                    <li><code>012abc3</code> feat: window hotkeys <small>demo.dev · 3h</small></li>
-                  </ul>
-                </div>
-              </div>
-              <div class="map-bar">
-                <label><input type="checkbox" checked disabled /> 暗色底图</label>
-                <label><input type="checkbox" checked disabled /> 3D 建筑</label>
-                <label><input type="checkbox" disabled /> 飞线</label>
-                <label><input type="checkbox" checked disabled /> 风场</label>
-                <button type="button" disabled>重置视角</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <figure class="hero-shot">
+        <img src="assets/shot-map-real.png" width="2200" height="1456" alt="Git 驾驶舱作战地图：POI 落点、实时动态与风场粒子" />
+      </figure>
     </section>
 
     <section id="features" class="features">
       <div class="features-head">
         <p class="eyebrow">功能</p>
         <h2>三个主视图，覆盖日常调度</h2>
-        <p class="sub">点击切换真实界面结构示意（演示数据已脱敏）。</p>
+        <p class="sub">真机截图（演示数据已脱敏）。点击切换。</p>
       </div>
 
       <div class="tabs" role="tablist" aria-label="功能切换">
@@ -119,35 +61,16 @@
           <div class="split">
             <div class="copy">
               <h3>基地落点，一眼扫清</h3>
-              <p>自动扫描本地 Git 资料库，按城市聚合成六边形信标。点选飞入，抽屉展开分支与近期提交。</p>
+              <p>自动扫描本地 Git 资料库，按城市聚合成六边形信标。点选飞入；风场、飞线、3D 建筑可开关。</p>
               <ul class="checks">
-                <li>暗色底图 · 3D 建筑 · 风场与飞线</li>
+                <li>暗色底图 · 3D 建筑 · 飞线 · 风场</li>
                 <li>KPI：资料库 / 活动提交 / 待处理</li>
                 <li>嵌套仓库深度扫描，按需拉取 log</li>
               </ul>
             </div>
-            <div class="preview mac-window compact">
-              <div class="mac-chrome">
-                <i class="dot r"></i><i class="dot y"></i><i class="dot g"></i>
-                <span class="mac-title">Mission Map</span>
-              </div>
-              <div class="preview-body map-mini">
-                <div class="mini-list">
-                  <div class="row active"><b>nexus-deploy</b><span>main · dirty</span></div>
-                  <div class="row"><b>alpha-core</b><span>dev · clean</span></div>
-                  <div class="row"><b>aurora-web</b><span>main · +2</span></div>
-                </div>
-                <div class="mini-map">
-                  <span class="pin">4</span>
-                  <div class="drawer">
-                    <strong>nexus-deploy</strong>
-                    <code>/Users/demo/projects/nexus-deploy</code>
-                    <p>feat: sync map beacons</p>
-                    <p>fix: drawer padding</p>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <figure class="shot-frame">
+              <img src="assets/shot-map-real.png" width="2200" height="1456" alt="作战地图真机截图，含风场粒子" />
+            </figure>
           </div>
         </article>
 
@@ -233,8 +156,8 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M4 12h16M12 4a14 14 0 010 16M12 4a14 14 0 000 16" stroke="currentColor" stroke-width="1.5"/></svg>
           </div>
           <span class="tag">Map</span>
-          <h3>MapLibre</h3>
-          <p>免 Key 底图，GeoJSON 撒点，flyTo 与脉冲信标。</p>
+          <h3>MapLibre + 风场</h3>
+          <p>免 Key 底图，GeoJSON 撒点；Open-Meteo 风场粒子叠加。</p>
         </article>
         <article>
           <div class="ico" aria-hidden="true">
