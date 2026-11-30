@@ -1,0 +1,2332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <!-- 必须加载官方 CSS，否则 Marker 定位矩阵会错导致漂移 -->
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <style>
+    html, body, #map { margin: 0; width: 100%; height: 100%; background: #0b0d10; overflow: hidden; }
+    .maplibregl-ctrl-attrib,
+    .maplibregl-ctrl-bottom-right,
+    .maplibregl-ctrl-bottom-left { display: none !important; }
+    .maplibregl-canvas { outline: none; }
+
+    /*
+      Marker 根节点：禁止写 position / top / left / transform
+      （由 maplibre-gl.css + Marker 内部矩阵接管）
+    */
+
+    /* —— 标准战术信标：5px ice-cyan 核 + 雷达环 —— */
+    .beacon {
+      width: 22px;
+      height: 22px;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+      will-change: transform, filter;
+    }
+    .beacon:hover {
+      transform: scale(1.16);
+      filter: drop-shadow(0 0 6px rgba(103, 232, 249, 0.65));
+    }
+    .beacon .beacon-inner {
+      position: relative;
+      width: 22px;
+      height: 22px;
+      pointer-events: none;
+    }
+    .beacon .beacon-ring {
+      position: absolute;
+      inset: 2px;
+      border-radius: 50%;
+      border: 1px solid rgba(103, 232, 249, 0.38);
+      box-shadow: 0 0 6px rgba(103, 232, 249, 0.22);
+      animation: radar-breathe 2.4s ease-in-out infinite;
+    }
+    .beacon .beacon-ring-outer {
+      inset: -1px;
+      border-color: rgba(103, 232, 249, 0.16);
+      animation-delay: 0.35s;
+    }
+    .beacon .beacon-core {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 5px;
+      height: 5px;
+      margin: -2.5px 0 0 -2.5px;
+      border-radius: 50%;
+      background: #22D3EE;
+      box-shadow:
+        0 0 6px rgba(34, 211, 238, 0.95),
+        0 0 12px rgba(56, 189, 248, 0.55);
+      pointer-events: auto;
+    }
+    /* 干净已同步 */
+    .beacon.status-clean .beacon-core {
+      background: #22D3EE;
+      box-shadow:
+        0 0 6px rgba(34, 211, 238, 0.95),
+        0 0 12px rgba(56, 189, 248, 0.5);
+    }
+    .beacon.status-clean .beacon-ring {
+      border-color: rgba(34, 211, 238, 0.38);
+      box-shadow: 0 0 6px rgba(34, 211, 238, 0.22);
+    }
+    /* 领先远端待推送 */
+    .beacon.status-ahead .beacon-core {
+      background: #34D399;
+      box-shadow:
+        0 0 6px rgba(52, 211, 153, 0.95),
+        0 0 14px rgba(52, 211, 153, 0.55);
+      animation: ahead-pulse 1.6s ease-in-out infinite;
+    }
+    .beacon.status-ahead .beacon-ring {
+      border-color: rgba(52, 211, 153, 0.45);
+      box-shadow: 0 0 6px rgba(52, 211, 153, 0.28);
+    }
+    /* 有未提交改动 */
+    .beacon.status-dirty .beacon-core {
+      background: #F59E0B;
+      box-shadow:
+        0 0 6px rgba(245, 158, 11, 0.95),
+        0 0 14px rgba(245, 158, 11, 0.55);
+    }
+    .beacon.status-dirty .beacon-ring {
+      border-color: rgba(245, 158, 11, 0.45);
+      box-shadow: 0 0 6px rgba(245, 158, 11, 0.28);
+    }
+    .beacon.hot .beacon-core {
+      background: #fff !important;
+      box-shadow: 0 0 8px rgba(103, 232, 249, 1);
+      animation: none;
+    }
+    @keyframes ahead-pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.85; }
+    }
+    @keyframes radar-breathe {
+      0%, 100% { opacity: 0.55; transform: scale(0.92); }
+      50% { opacity: 1; transform: scale(1.08); }
+    }
+
+    /* 枢纽发射环 */
+    .hub-emitter {
+      width: 36px;
+      height: 36px;
+      pointer-events: none;
+    }
+    .hub-emitter .hub-inner {
+      position: relative;
+      width: 36px;
+      height: 36px;
+    }
+    .hub-emitter .hub-ring {
+      position: absolute;
+      inset: 4px;
+      border-radius: 50%;
+      border: 1px solid rgba(103, 232, 249, 0.45);
+      animation: hub-breathe 2.2s ease-in-out infinite;
+      will-change: transform, opacity;
+    }
+    .hub-emitter .hub-ring2 {
+      inset: -2px;
+      border-color: rgba(34, 211, 238, 0.28);
+      animation-delay: 0.4s;
+    }
+    .hub-emitter .hub-core {
+      position: absolute;
+      left: 50%; top: 50%;
+      width: 6px; height: 6px;
+      margin: -3px 0 0 -3px;
+      border-radius: 50%;
+      background: #E0F2FE;
+      box-shadow: 0 0 8px rgba(34, 211, 238, 0.95), 0 0 16px rgba(103, 232, 249, 0.55);
+    }
+    @keyframes hub-breathe {
+      0%, 100% { opacity: 0.45; transform: scale(0.88); }
+      50% { opacity: 1; transform: scale(1.12); }
+    }
+
+    /* 落点涟漪 */
+    .impact-ripple {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      pointer-events: none;
+    }
+    .impact-ripple .ripple-ring {
+      position: absolute;
+      inset: 12px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(103, 232, 249, 0.85);
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.55);
+      animation: impact-wave 400ms ease-out forwards;
+      will-change: transform, opacity;
+    }
+    @keyframes impact-wave {
+      0%   { transform: scale(0.35); opacity: 0.95; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+
+    /* —— 聚类六边形战术徽章 —— */
+    .cluster-badge {
+      width: 32px;
+      height: 32px;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+      will-change: transform, filter;
+    }
+    .cluster-badge:hover {
+      transform: scale(1.16);
+      filter: drop-shadow(0 0 8px rgba(103, 232, 249, 0.55));
+    }
+    .cluster-badge .cluster-inner {
+      position: relative;
+      width: 32px;
+      height: 32px;
+      pointer-events: none;
+    }
+    .cluster-badge .cluster-hex {
+      position: absolute;
+      inset: 2px;
+      background: rgba(8, 12, 18, 0.72);
+      clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+      box-shadow: 0 0 10px rgba(103, 232, 249, 0.35);
+    }
+    .cluster-badge .cluster-hex-rim {
+      position: absolute;
+      inset: 1px;
+      clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+      background: linear-gradient(135deg, rgba(103,232,249,0.95), rgba(56,189,248,0.55), rgba(100,116,139,0.7));
+      opacity: 0.9;
+    }
+    .cluster-badge .cluster-hex-fill {
+      position: absolute;
+      inset: 2.5px;
+      clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+      background: rgba(6, 10, 16, 0.88);
+      border: none;
+    }
+    .cluster-badge .cluster-seg {
+      position: absolute;
+      inset: 4px;
+      border-radius: 50%;
+      border: 1px dashed rgba(103, 232, 249, 0.35);
+      pointer-events: none;
+    }
+    .cluster-badge .cluster-count {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #E8FBFF;
+      text-shadow: 0 0 6px rgba(103, 232, 249, 0.65);
+      letter-spacing: -0.02em;
+      pointer-events: auto;
+    }
+
+    /* —— 选中锁定准星 + 浮动标注 —— */
+    .lock-reticle {
+      width: 56px;
+      height: 56px;
+      pointer-events: none;
+    }
+    .lock-reticle .lock-inner {
+      position: relative;
+      width: 56px;
+      height: 56px;
+    }
+    .lock-reticle .lock-ring {
+      position: absolute;
+      inset: 10px;
+      border-radius: 50%;
+      border: 1.5px solid transparent;
+      border-top-color: rgba(103, 232, 249, 0.95);
+      border-bottom-color: rgba(103, 232, 249, 0.95);
+      border-left-color: rgba(103, 232, 249, 0.2);
+      border-right-color: rgba(103, 232, 249, 0.2);
+      box-shadow: 0 0 12px rgba(103, 232, 249, 0.45);
+      animation: lock-spin 6s linear infinite;
+    }
+    .lock-reticle .lock-ring-seg {
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      border: 1px dashed rgba(103, 232, 249, 0.4);
+      animation: lock-spin-rev 10s linear infinite;
+    }
+    .lock-reticle .tick {
+      position: absolute;
+      background: #67E8F9;
+      box-shadow: 0 0 4px rgba(103, 232, 249, 0.8);
+    }
+    .lock-reticle .tick-n { width: 1.5px; height: 7px; left: 50%; top: 2px; margin-left: -0.75px; }
+    .lock-reticle .tick-s { width: 1.5px; height: 7px; left: 50%; bottom: 2px; margin-left: -0.75px; }
+    .lock-reticle .tick-w { width: 7px; height: 1.5px; top: 50%; left: 2px; margin-top: -0.75px; }
+    .lock-reticle .tick-e { width: 7px; height: 1.5px; top: 50%; right: 2px; margin-top: -0.75px; }
+    .lock-reticle .lock-core {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 6px;
+      height: 6px;
+      margin: -3px 0 0 -3px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow:
+        0 0 0 1.5px #67E8F9,
+        0 0 14px rgba(103, 232, 249, 0.95);
+    }
+    .lock-reticle .lock-callout {
+      position: absolute;
+      left: 52px;
+      top: 8px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .lock-reticle .lock-leader {
+      position: absolute;
+      left: -18px;
+      top: 12px;
+      width: 16px;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(103,232,249,0.85), rgba(103,232,249,0.15));
+      box-shadow: 0 0 4px rgba(103, 232, 249, 0.5);
+    }
+    .lock-reticle .lock-leader::before {
+      content: '';
+      position: absolute;
+      left: -3px;
+      top: -2px;
+      width: 5px;
+      height: 5px;
+      border-left: 1px solid rgba(103, 232, 249, 0.9);
+      border-bottom: 1px solid rgba(103, 232, 249, 0.9);
+    }
+    .lock-reticle .lock-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px 4px 7px;
+      font: 600 10px/1.2 -apple-system, "SF Pro Text", "PingFang SC", sans-serif;
+      color: rgba(255, 255, 255, 0.94);
+      letter-spacing: 0.02em;
+      background: rgba(8, 10, 14, 0.82);
+      border: 1px solid rgba(103, 232, 249, 0.55);
+      clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+      box-shadow: 0 0 12px rgba(103, 232, 249, 0.22), inset 0 0 12px rgba(56, 189, 248, 0.06);
+    }
+    .lock-reticle .lock-tag .dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #67E8F9;
+      box-shadow: 0 0 5px rgba(103, 232, 249, 0.9);
+      flex-shrink: 0;
+    }
+    @keyframes lock-spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes lock-spin-rev {
+      to { transform: rotate(-360deg); }
+    }
+
+    #dbg {
+      position: fixed; right: 12px; bottom: 12px; z-index: 9;
+      font: 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: rgba(103, 232, 249, 0.75);
+      background: rgba(8, 10, 14, 0.72);
+      border: 1px solid rgba(103, 232, 249, 0.28);
+      padding: 5px 8px;
+      clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+      pointer-events: none;
+      letter-spacing: 0.04em;
+      transition: top 0.22s ease, bottom 0.22s ease, right 0.22s ease;
+    }
+
+    /* —— EONET 态势浮窗 —— */
+    .maplibregl-popup.eonet-hud-popup { z-index: 40; }
+    .maplibregl-popup.eonet-hud-popup .maplibregl-popup-content {
+      background: rgba(8, 10, 14, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(103, 232, 249, 0.45);
+      border-radius: 0;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+      padding: 0;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.12), 0 8px 24px rgba(0,0,0,0.45);
+      color: #E8FBFF;
+      min-width: 200px;
+      max-width: 280px;
+    }
+    .maplibregl-popup.eonet-hud-popup .maplibregl-popup-tip {
+      border-top-color: rgba(8, 10, 14, 0.92);
+      border-bottom-color: rgba(8, 10, 14, 0.92);
+    }
+    .eonet-card { padding: 10px 12px 11px; }
+    .eonet-card .eonet-cat {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font: 600 9px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 7px;
+      border: 1px solid currentColor;
+      background: rgba(0,0,0,0.28);
+      margin-bottom: 7px;
+    }
+    .eonet-card .eonet-title {
+      font: 600 12px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      color: rgba(255,255,255,0.94);
+      margin: 0 0 6px;
+    }
+    .eonet-card .eonet-meta {
+      font: 500 10px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: rgba(148, 163, 184, 0.95);
+    }
+    .eonet-card .eonet-meta span { color: rgba(103, 232, 249, 0.85); }
+
+
+    #wind-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    #wind-layer.on { opacity: 1; }
+    .maplibregl-marker { z-index: 3 !important; }
+    #wind-hud {
+      position: fixed; right: 12px; bottom: 36px; z-index: 9;
+      font: 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: rgba(34, 211, 238, 0.9);
+      background: rgba(8, 10, 14, 0.72);
+      border: 1px solid rgba(34, 211, 238, 0.32);
+      padding: 5px 8px;
+      clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+      pointer-events: none;
+      letter-spacing: 0.04em;
+      display: none;
+      transition: top 0.22s ease, bottom 0.22s ease, right 0.22s ease;
+    }
+    #wind-hud.on { display: block; }
+    /* 底部详情抽屉打开：角标挪到右上时钟栏正下方，避免被 SwiftUI 盖住 */
+    #wind-hud.detail-dock {
+      bottom: auto;
+      top: 86px;
+      right: 14px;
+    }
+    #dbg.detail-dock {
+      bottom: auto;
+      top: 112px;
+      right: 14px;
+    }
+
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="wind-hud">WIND —</div>
+  <div id="dbg">poi: -</div>
+  <script>
+    const STYLES = {
+      light: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+      dark: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
+    };
+    const BASE_PADDING = { top: 80, bottom: 240, left: 260, right: 300 };
+    const DETAIL_EXTRA_BOTTOM = 160;
+    const XIANGAN_HUB = [118.247, 24.618];
+    const DEFAULT_VIEW = { center: XIANGAN_HUB, zoom: 4.3, pitch: 0, bearing: 0 };
+    const ICE = '#67E8F9';
+    const ICE_SOFT = '#38BDF8';
+    const COMET_HEAD = '#E0F2FE';
+    const COMET_TAIL = '#22D3EE';
+    const MAX_ACTIVE_FLIGHTS = 4;
+    const ARC_SAMPLES = 48;
+
+    let map;
+    let dark = true;
+    let buildingsOn = true;
+    let arcsOn = true;
+    let pageSuspended = false;
+    let detailOpen = false;
+    let pois = [];
+    let hotId = null;
+    let ready = false;
+    let lastPOIKey = '';
+    let flying = false;
+    let pulseMarker = null;
+    let pulseAdded = false;
+    let poiMarkers = new Map(); // key -> maplibregl.Marker (point id or cluster:…)
+    let layoutDirty = false;
+
+    // —— 间歇彗星飞线 ——
+    let arcFlights = []; // { id, path, start, duration, targetLl }
+    let arcFlightSeq = 0;
+    let arcSpawnTimer = null;
+    let arcRaf = null;
+    let hubMarker = null;
+    let hubAdded = false;
+    let arcFadeOpacity = 1;
+
+    // —— NASA EONET 态势 ——
+    const EONET_URL = 'https://eonet.gsfc.nasa.gov/api/v3/events/geojson?status=open&limit=100';
+    const EONET_COLORS = {
+      wildfires: '#F59E0B',
+      severeStorms: '#A855F7',
+      volcanoes: '#F43F5E',
+      seaLakeIce: '#22D3EE',
+      other: '#22D3EE'
+    };
+    const EONET_LABELS = {
+      wildfires: '野火',
+      severeStorms: '强风暴',
+      volcanoes: '火山',
+      seaLakeIce: '海冰/冰雪',
+      earthquakes: '地震',
+      floods: '洪水',
+      drought: '干旱',
+      dustHaze: '沙尘',
+      snow: '积雪',
+      tempExtremes: '极端气温',
+      landslides: '滑坡',
+      waterColor: '水色异常',
+      manmade: '人为',
+      other: '自然事件'
+    };
+    let eonetOn = false;
+    let eonetCache = null; // FeatureCollection
+    let eonetFetching = false;
+    let eonetPopup = null;
+    let eonetPulseRaf = null;
+    let eonetPulseT = 0;
+    let eonetBound = false;
+    let eonetPopupPinned = false;
+
+    // —— Open-Meteo 风场粒子 ——
+    const WIND_API = 'https://api.open-meteo.com/v1/forecast';
+    const WIND_CACHE_MS = 30 * 60 * 1000;
+    const WIND_PARTICLE_COUNT = 620;
+    const WIND_TRAIL_LEN = 12;
+    const WIND_GRID_N = 12;
+    const WIND_PAD_DEG = 9;
+    const WIND_BATCH = 40;
+    const WIND_PX_PER_MS = 0.48;
+    let windOn = true;
+    let windField = null; // { west,south,east,north, stepLon,stepLat, nx,ny, u,v, fetchedAt, key }
+    let windFetching = false;
+    let windFetchSeq = 0;
+    let windCanvas = null;
+    let windCtx = null;
+    let windParticles = [];
+    let windRaf = null;
+    let windLastTs = 0;
+    let windResizeTimer = null;
+    let windBoundsTimer = null;
+    let windMouseLngLat = null;
+    let windBound = false;
+
+
+
+    function outOfChina(lng, lat) {
+      if (lng < 72.004 || lng > 137.8347 || lat < 18.0 || lat > 55.8271) return true;
+      if (lng < 97.0 && lat < 27.5) return true;
+      if (lng >= 113.75 && lng <= 114.5 && lat >= 22.13 && lat <= 22.58) return true;
+      if (lng >= 113.52 && lng <= 113.66 && lat >= 22.08 && lat <= 22.22) return true;
+      return false;
+    }
+    function transformLat(lng, lat) {
+      let ret = -100.0 + 2.0 * lng + 3.0 * lat + 0.2 * lat * lat + 0.1 * lng * lat + 0.2 * Math.sqrt(Math.abs(lng));
+      ret += (20.0 * Math.sin(6.0 * lng * Math.PI) + 20.0 * Math.sin(2.0 * lng * Math.PI)) * 2.0 / 3.0;
+      ret += (20.0 * Math.sin(lat * Math.PI) + 40.0 * Math.sin(lat / 3.0 * Math.PI)) * 2.0 / 3.0;
+      ret += (160.0 * Math.sin(lat / 12.0 * Math.PI) + 320 * Math.sin(lat * Math.PI / 30.0)) * 2.0 / 3.0;
+      return ret;
+    }
+    function transformLng(lng, lat) {
+      let ret = 300.0 + lng + 2.0 * lat + 0.1 * lng * lng + 0.1 * lng * lat + 0.1 * Math.sqrt(Math.abs(lng));
+      ret += (20.0 * Math.sin(6.0 * lng * Math.PI) + 20.0 * Math.sin(2.0 * lng * Math.PI)) * 2.0 / 3.0;
+      ret += (20.0 * Math.sin(lng * Math.PI) + 40.0 * Math.sin(lng / 3.0 * Math.PI)) * 2.0 / 3.0;
+      ret += (150.0 * Math.sin(lng / 12.0 * Math.PI) + 300.0 * Math.sin(lng / 30.0 * Math.PI)) * 2.0 / 3.0;
+      return ret;
+    }
+    function gcj02ToWgs84(lng, lat) {
+      if (outOfChina(lng, lat)) return [lng, lat];
+      const a = 6378245.0;
+      const ee = 0.00669342162296594323;
+      let dLat = transformLat(lng - 105.0, lat - 35.0);
+      let dLng = transformLng(lng - 105.0, lat - 35.0);
+      const radLat = lat / 180.0 * Math.PI;
+      let magic = Math.sin(radLat);
+      magic = 1 - ee * magic * magic;
+      const sqrtMagic = Math.sqrt(magic);
+      dLat = (dLat * 180.0) / ((a * (1 - ee)) / (magic * sqrtMagic) * Math.PI);
+      dLng = (dLng * 180.0) / (a / sqrtMagic * Math.cos(radLat) * Math.PI);
+      return [lng - dLng, lat - dLat];
+    }
+    function wgsOf(poi) {
+      return gcj02ToWgs84(Number(poi.lng), Number(poi.lat));
+    }
+    function cameraPadding() {
+      return {
+        top: BASE_PADDING.top,
+        bottom: BASE_PADDING.bottom + (detailOpen ? DETAIL_EXTRA_BOTTOM : 0),
+        left: BASE_PADDING.left,
+        right: BASE_PADDING.right
+      };
+    }
+    function post(name, payload) {
+      try { window.webkit.messageHandlers[name].postMessage(payload || {}); } catch (e) {}
+    }
+    function shortPlace(place) {
+      if (!place) return '';
+      const s = String(place);
+      const head = s.split(/[·•|/]/)[0].trim();
+      return head || s;
+    }
+    function calloutLabel(poi) {
+      const place = shortPlace(poi.place);
+      return place ? (poi.name + ' · ' + place) : poi.name;
+    }
+
+    function makeLockElement(poi) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'lock-reticle';
+      const inner = document.createElement('div');
+      inner.className = 'lock-inner';
+      inner.innerHTML =
+        '<div class="lock-ring-seg"></div>' +
+        '<div class="lock-ring"></div>' +
+        '<div class="tick tick-n"></div><div class="tick tick-s"></div>' +
+        '<div class="tick tick-w"></div><div class="tick tick-e"></div>' +
+        '<div class="lock-core"></div>' +
+        '<div class="lock-callout">' +
+          '<div class="lock-leader"></div>' +
+          '<div class="lock-tag"><span class="dot"></span><span class="txt"></span></div>' +
+        '</div>';
+      const txt = inner.querySelector('.txt');
+      if (txt && poi) txt.textContent = calloutLabel(poi);
+      wrapper.appendChild(inner);
+      return wrapper;
+    }
+
+    function ensurePulseMarker(poi) {
+      if (pulseMarker) {
+        const txt = pulseMarker.getElement().querySelector('.txt');
+        if (txt && poi) txt.textContent = calloutLabel(poi);
+        return pulseMarker;
+      }
+      const el = makeLockElement(poi);
+      pulseMarker = new maplibregl.Marker({ element: el, anchor: 'center' });
+      return pulseMarker;
+    }
+
+    function showPulseAt(ll, poi) {
+      const m = ensurePulseMarker(poi);
+      m.setLngLat(ll);
+      if (!pulseAdded) {
+        m.addTo(map);
+        pulseAdded = true;
+      }
+    }
+
+    function hidePulse() {
+      if (pulseMarker && pulseAdded) {
+        pulseMarker.remove();
+        pulseAdded = false;
+      }
+    }
+
+    function initMap() {
+      const [cLng, cLat] = gcj02ToWgs84(DEFAULT_VIEW.center[0], DEFAULT_VIEW.center[1]);
+      map = new maplibregl.Map({
+        container: 'map',
+        style: dark ? STYLES.dark : STYLES.light,
+        center: [cLng, cLat],
+        zoom: DEFAULT_VIEW.zoom,
+        pitch: DEFAULT_VIEW.pitch,
+        bearing: DEFAULT_VIEW.bearing,
+        antialias: false,
+        attributionControl: false,
+        maxPitch: 60,
+        fadeDuration: 0
+      });
+      map.on('load', () => {
+        ready = true;
+        ensureLayers();
+        enhanceBasemap();
+        applyBuildings(buildingsOn);
+        renderPOIs(true);
+        applyDefaultView(false);
+        map.resize();
+        if (window.ResizeObserver) {
+          new ResizeObserver(() => { try { map.resize(); } catch (e) {} }).observe(map.getContainer());
+        }
+        post('cockpitReady', {});
+      });
+      map.on('zoomend', () => {
+        if (!flying) layoutMarkers();
+      });
+      map.on('moveend', () => {
+        if (!flying && layoutDirty) {
+          layoutDirty = false;
+          layoutMarkers();
+        }
+      });
+      map.on('click', 'poi-circles', (e) => {
+        if (!e.features || !e.features.length) return;
+        e.originalEvent && e.originalEvent.stopPropagation();
+        const id = e.features[0].properties.id;
+        post('cockpitSelect', { id });
+      });
+      map.on('mouseenter', 'poi-circles', () => {
+        map.getCanvas().style.cursor = 'pointer';
+      });
+      map.on('mouseleave', 'poi-circles', () => {
+        map.getCanvas().style.cursor = '';
+      });
+      map.on('mousemove', 'poi-circles', (e) => {
+        if (!e.features || !e.features.length) return;
+        const id = e.features[0].properties.id;
+        post('cockpitHover', { id });
+      });
+      map.on('mouseleave', 'poi-circles', () => {
+        post('cockpitHover', { id: null });
+      });
+      map.on('click', (e) => {
+        if (eonetFeatureAtPoint(e.point)) {
+          // EONET 点：不触发基地清空
+          return;
+        }
+        closeEonetPopup();
+        const feats = map.queryRenderedFeatures(e.point, { layers: ['poi-circles'] });
+        if (!feats.length) post('cockpitBlank', {});
+      });
+    }
+
+    function safeAddLayer(layer, beforeId) {
+      try {
+        if (map.getLayer(layer.id)) return;
+        if (beforeId && map.getLayer(beforeId)) map.addLayer(layer, beforeId);
+        else map.addLayer(layer);
+      } catch (err) {
+        console.warn('addLayer failed', layer.id, err);
+      }
+    }
+
+    function ensureLayers() {
+      if (!map.getSource('pois')) {
+        map.addSource('pois', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] }
+        });
+      }
+      // WebGL 备用散点（默认隐藏，DOM 信标为主）
+      safeAddLayer({
+        id: 'poi-halos',
+        type: 'circle',
+        source: 'pois',
+        paint: {
+          'circle-radius': [
+            'case', ['boolean', ['feature-state', 'hot'], false], 12, 8
+          ],
+          'circle-color': ICE,
+          'circle-opacity': 0.18,
+          'circle-blur': 0.65
+        }
+      });
+      safeAddLayer({
+        id: 'poi-circles',
+        type: 'circle',
+        source: 'pois',
+        paint: {
+          'circle-radius': [
+            'interpolate', ['linear'], ['zoom'],
+            2, 2.5,
+            4, 3,
+            8, 3.5,
+            14, 4.5
+          ],
+          'circle-color': ICE,
+          'circle-stroke-width': 0,
+          'circle-opacity': 0.95
+        }
+      });
+      let textFonts = ['Open Sans Regular', 'Arial Unicode MS Regular'];
+      try {
+        const layers = (map.getStyle() && map.getStyle().layers) || [];
+        const sym = layers.find(l => l.type === 'symbol' && l.layout && l.layout['text-font']);
+        if (sym) textFonts = sym.layout['text-font'];
+      } catch (e) {}
+      safeAddLayer({
+        id: 'poi-labels',
+        type: 'symbol',
+        source: 'pois',
+        layout: {
+          'text-field': ['get', 'name'],
+          'text-size': 10,
+          'text-font': textFonts,
+          'text-offset': [0, -1.6],
+          'text-anchor': 'bottom',
+          'text-optional': true,
+          'text-allow-overlap': false,
+          'text-ignore-placement': false
+        },
+        paint: {
+          'text-color': 'rgba(232, 251, 255, 0.88)',
+          'text-halo-color': 'rgba(8,10,14,0.9)',
+          'text-halo-width': 1.1,
+          'text-opacity': [
+            'interpolate', ['linear'], ['zoom'],
+            4, 0,
+            6, 0.35,
+            9, 0.85
+          ]
+        }
+      });
+
+      if (!map.getSource('flight-comets')) {
+        map.addSource('flight-comets', {
+          type: 'geojson',
+          lineMetrics: true,
+          data: { type: 'FeatureCollection', features: [] }
+        });
+      }
+      if (!map.getSource('flight-heads')) {
+        map.addSource('flight-heads', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] }
+        });
+      }
+      safeAddLayer({
+        id: 'flight-comets-glow',
+        type: 'line',
+        source: 'flight-comets',
+        layout: { 'line-cap': 'round', 'line-join': 'round', visibility: arcsOn ? 'visible' : 'none' },
+        paint: {
+          'line-width': 5,
+          'line-blur': 1.4,
+          'line-opacity': 0.35,
+          'line-gradient': [
+            'interpolate', ['linear'], ['line-progress'],
+            0, 'rgba(34,211,238,0)',
+            0.45, 'rgba(34,211,238,0.25)',
+            1, 'rgba(224,242,254,0.55)'
+          ]
+        }
+      }, 'poi-halos');
+      safeAddLayer({
+        id: 'flight-comets',
+        type: 'line',
+        source: 'flight-comets',
+        layout: { 'line-cap': 'round', 'line-join': 'round', visibility: arcsOn ? 'visible' : 'none' },
+        paint: {
+          'line-width': 2.2,
+          'line-opacity': 1,
+          'line-gradient': [
+            'interpolate', ['linear'], ['line-progress'],
+            0, 'rgba(34,211,238,0)',
+            0.25, 'rgba(34,211,238,0.35)',
+            0.7, 'rgba(103,232,249,0.85)',
+            1, 'rgba(224,242,254,1)'
+          ]
+        }
+      }, 'poi-halos');
+      safeAddLayer({
+        id: 'flight-heads',
+        type: 'circle',
+        source: 'flight-heads',
+        layout: { visibility: arcsOn ? 'visible' : 'none' },
+        paint: {
+          'circle-radius': 3.2,
+          'circle-color': COMET_HEAD,
+          'circle-stroke-width': 1,
+          'circle-stroke-color': COMET_TAIL,
+          'circle-opacity': 0.95,
+          'circle-blur': 0.15
+        }
+      }, 'poi-halos');
+
+      // —— EONET 独立态势层（不参与 POI 聚合）——
+      if (!map.getSource('eonet-events')) {
+        map.addSource('eonet-events', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] }
+        });
+      }
+      const eonetColorExpr = [
+        'match', ['get', 'category'],
+        'wildfires', EONET_COLORS.wildfires,
+        'severeStorms', EONET_COLORS.severeStorms,
+        'volcanoes', EONET_COLORS.volcanoes,
+        'seaLakeIce', EONET_COLORS.seaLakeIce,
+        EONET_COLORS.other
+      ];
+      safeAddLayer({
+        id: 'eonet-pulse',
+        type: 'circle',
+        source: 'eonet-events',
+        layout: { visibility: eonetOn ? 'visible' : 'none' },
+        paint: {
+          'circle-radius': 14,
+          'circle-color': eonetColorExpr,
+          'circle-opacity': 0.16,
+          'circle-blur': 0.7,
+          'circle-stroke-width': 0
+        }
+      });
+      safeAddLayer({
+        id: 'eonet-ring',
+        type: 'circle',
+        source: 'eonet-events',
+        layout: { visibility: eonetOn ? 'visible' : 'none' },
+        paint: {
+          'circle-radius': 6.5,
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-stroke-width': 1.2,
+          'circle-stroke-color': eonetColorExpr,
+          'circle-stroke-opacity': 0.85,
+          'circle-opacity': 1
+        }
+      });
+      safeAddLayer({
+        id: 'eonet-diamond',
+        type: 'symbol',
+        source: 'eonet-events',
+        layout: {
+          visibility: eonetOn ? 'visible' : 'none',
+          'text-field': '◆',
+          'text-size': 11,
+          'text-font': textFonts,
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+          'text-anchor': 'center'
+        },
+        paint: {
+          'text-color': eonetColorExpr,
+          'text-halo-color': 'rgba(8,10,14,0.85)',
+          'text-halo-width': 1.1,
+          'text-opacity': 0.95
+        }
+      });
+      bindEonetInteractions();
+    }
+
+    function applyDefaultView(animated) {
+      const [cLng, cLat] = gcj02ToWgs84(DEFAULT_VIEW.center[0], DEFAULT_VIEW.center[1]);
+      const cam = {
+        center: [cLng, cLat],
+        zoom: DEFAULT_VIEW.zoom,
+        pitch: DEFAULT_VIEW.pitch,
+        bearing: DEFAULT_VIEW.bearing,
+        padding: cameraPadding()
+      };
+      if (animated) {
+        map.flyTo({ ...cam, duration: 800, curve: 1.2, essential: true });
+      } else {
+        map.jumpTo(cam);
+      }
+    }
+
+    function enhanceBasemap() {
+      if (!map.getStyle() || !map.getStyle().layers) return;
+      for (const layer of map.getStyle().layers) {
+        if (layer.type !== 'line') continue;
+        const low = (layer.id || '').toLowerCase();
+        if (!(low.includes('road') || low.includes('highway') || low.includes('street') || low.includes('bridge'))) continue;
+        try {
+          const isMajor = /motorway|trunk|primary|major|highway/.test(low);
+          if (dark) {
+            map.setPaintProperty(layer.id, 'line-color', isMajor ? '#5B7C99' : '#3A4A5C');
+            map.setPaintProperty(layer.id, 'line-opacity', isMajor ? 0.9 : 0.7);
+          }
+        } catch (e) {}
+      }
+    }
+
+    function findBuildingSource() {
+      const style = map.getStyle();
+      if (!style || !style.sources) return null;
+      for (const [id, src] of Object.entries(style.sources)) {
+        if (src.type === 'vector') return id;
+      }
+      return null;
+    }
+
+    function applyBuildings(on) {
+      buildingsOn = on;
+      const id = 'cockpit-3d-buildings';
+      if (map.getLayer(id)) map.removeLayer(id);
+      if (!on) return;
+      const sourceId = findBuildingSource();
+      if (!sourceId) return;
+      try {
+        map.addLayer({
+          id,
+          source: sourceId,
+          'source-layer': 'building',
+          type: 'fill-extrusion',
+          minzoom: 14,
+          paint: {
+            'fill-extrusion-color': dark
+              ? [
+                  'interpolate', ['linear'],
+                  ['coalesce', ['get', 'render_height'], ['get', 'height'], 12],
+                  0, '#1E242E',
+                  30, '#222A35',
+                  80, '#2A3340',
+                  160, '#323C4C'
+                ]
+              : '#d8dee6',
+            'fill-extrusion-height': [
+              'interpolate', ['linear'], ['zoom'],
+              14, 0,
+              15, ['coalesce', ['get', 'render_height'], ['get', 'height'], 12],
+              16, ['coalesce', ['get', 'render_height'], ['get', 'height'], 20]
+            ],
+            'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], ['get', 'min_height'], 0],
+            'fill-extrusion-opacity': dark ? 0.78 : 0.4,
+            'fill-extrusion-vertical-gradient': true
+          }
+        }, 'poi-halos');
+      } catch (err) {
+        console.warn('buildings layer failed', err);
+      }
+    }
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+    function easeInOutQuad(t) {
+      return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    }
+    function randRange(a, b) {
+      return a + Math.random() * (b - a);
+    }
+
+    /** 二次贝塞尔抛物弧 */
+    function bezierArc(a, b, n) {
+      const mx = (a[0] + b[0]) / 2;
+      const my = (a[1] + b[1]) / 2;
+      const dist = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.01;
+      const nx = -(b[1] - a[1]) / dist;
+      const ny = (b[0] - a[0]) / dist;
+      const lift = Math.min(18, Math.max(1.2, dist * 0.22));
+      const ctrl = [mx + nx * lift * 0.15, my + lift * 0.55];
+      const pts = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        const u = 1 - t;
+        pts.push([
+          u * u * a[0] + 2 * u * t * ctrl[0] + t * t * b[0],
+          u * u * a[1] + 2 * u * t * ctrl[1] + t * t * b[1]
+        ]);
+      }
+      return pts;
+    }
+
+    function segmentNearT(path, t, tailFrac) {
+      const endT = Math.max(0.02, Math.min(1, t));
+      const startT = Math.max(0, endT - tailFrac);
+      const last = path.length - 1;
+      const i0 = Math.floor(startT * last);
+      const i1 = Math.max(i0 + 1, Math.ceil(endT * last));
+      const slice = path.slice(i0, i1 + 1);
+      return slice.length >= 2 ? slice : [path[0], path[Math.min(1, last)]];
+    }
+
+    function hubLngLat() {
+      if (hotId) {
+        const poi = pois.find(p => p.id === hotId);
+        if (poi) return wgsOf(poi);
+      }
+      return gcj02ToWgs84(XIANGAN_HUB[0], XIANGAN_HUB[1]);
+    }
+
+    function ensureHubEmitter() {
+      if (!map) return;
+      const ll = hubLngLat();
+      if (!hubMarker) {
+        const el = document.createElement('div');
+        el.className = 'hub-emitter';
+        el.innerHTML = '<div class="hub-inner"><div class="hub-ring"></div><div class="hub-ring hub-ring2"></div><div class="hub-core"></div></div>';
+        hubMarker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(ll);
+      } else {
+        hubMarker.setLngLat(ll);
+      }
+      if (arcsOn && !hubAdded) {
+        hubMarker.addTo(map);
+        hubAdded = true;
+      }
+      if (!arcsOn && hubAdded) {
+        hubMarker.remove();
+        hubAdded = false;
+      }
+    }
+
+    function spawnImpactRipple(ll) {
+      if (!map || !arcsOn) return;
+      const el = document.createElement('div');
+      el.className = 'impact-ripple';
+      el.innerHTML = '<div class="ripple-ring"></div>';
+      const m = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(ll).addTo(map);
+      setTimeout(() => { try { m.remove(); } catch (e) {} }, 420);
+    }
+
+    function pickArcTargets(count) {
+      if (!pois.length) return [];
+      const hub = hubLngLat();
+      const pool = pois
+        .map(p => ({ poi: p, ll: wgsOf(p) }))
+        .filter(x => Math.hypot(x.ll[0] - hub[0], x.ll[1] - hub[1]) > 0.05);
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+      }
+      return pool.slice(0, Math.min(count, pool.length));
+    }
+
+    function launchFlights(n) {
+      if (!arcsOn || !ready || !map) return;
+      const room = MAX_ACTIVE_FLIGHTS - arcFlights.length;
+      if (room <= 0) return;
+      const targets = pickArcTargets(Math.min(n, room));
+      const hub = hubLngLat();
+      targets.forEach(t => {
+        const duration = randRange(1200, 1800);
+        const path = bezierArc(hub, t.ll, ARC_SAMPLES);
+        arcFlights.push({
+          id: ++arcFlightSeq,
+          path,
+          start: performance.now(),
+          duration,
+          targetLl: t.ll,
+          ease: Math.random() < 0.5 ? 'cubic' : 'quad',
+          tailFrac: 0.25 + ((arcFlightSeq % 11) / 100)
+        });
+      });
+      if (!arcRaf) arcRaf = requestAnimationFrame(tickArcs);
+    }
+
+    function scheduleNextSpawn() {
+      if (arcSpawnTimer) clearTimeout(arcSpawnTimer);
+      arcSpawnTimer = null;
+      if (!arcsOn) return;
+      const delay = randRange(400, 1200);
+      arcSpawnTimer = setTimeout(() => {
+        arcSpawnTimer = null;
+        if (!arcsOn) return;
+        const n = Math.random() < 0.55 ? 1 : 2;
+        launchFlights(n);
+        scheduleNextSpawn();
+      }, delay);
+    }
+
+    function pushArcGeoJSON(now) {
+      const cometFeats = [];
+      const headFeats = [];
+      const alive = [];
+      for (const f of arcFlights) {
+        const raw = (now - f.start) / f.duration;
+        if (raw >= 1) {
+          spawnImpactRipple(f.targetLl);
+          continue;
+        }
+        alive.push(f);
+        const t = f.ease === 'cubic' ? easeOutCubic(raw) : easeInOutQuad(raw);
+        const seg = segmentNearT(f.path, t, f.tailFrac || 0.3);
+        cometFeats.push({
+          type: 'Feature',
+          properties: { id: f.id },
+          geometry: { type: 'LineString', coordinates: seg }
+        });
+        const headIdx = Math.min(f.path.length - 1, Math.floor(t * (f.path.length - 1)));
+        headFeats.push({
+          type: 'Feature',
+          properties: { id: f.id },
+          geometry: { type: 'Point', coordinates: f.path[headIdx] }
+        });
+      }
+      arcFlights = alive;
+      const cSrc = map.getSource('flight-comets');
+      const hSrc = map.getSource('flight-heads');
+      if (cSrc) cSrc.setData({ type: 'FeatureCollection', features: cometFeats });
+      if (hSrc) hSrc.setData({ type: 'FeatureCollection', features: headFeats });
+    }
+
+    function tickArcs(now) {
+      arcRaf = null;
+      if (!map || !ready) return;
+      ensureHubEmitter();
+      pushArcGeoJSON(now);
+      if (arcsOn || arcFlights.length > 0) {
+        arcRaf = requestAnimationFrame(tickArcs);
+      }
+    }
+
+    const ARC_LAYER_OPACITY = {
+      'flight-comets-glow': { prop: 'line-opacity', full: 0.35 },
+      'flight-comets': { prop: 'line-opacity', full: 1 },
+      'flight-heads': { prop: 'circle-opacity', full: 0.95 }
+    };
+    let arcFadeRaf = null;
+
+    function setArcLayersVisible(vis) {
+      ['flight-comets', 'flight-comets-glow', 'flight-heads'].forEach(id => {
+        if (map.getLayer(id)) {
+          try { map.setLayoutProperty(id, 'visibility', vis ? 'visible' : 'none'); } catch (e) {}
+        }
+      });
+    }
+
+    function resetArcLayerOpacities() {
+      Object.keys(ARC_LAYER_OPACITY).forEach(id => {
+        const meta = ARC_LAYER_OPACITY[id];
+        if (map.getLayer(id)) {
+          try { map.setPaintProperty(id, meta.prop, meta.full); } catch (e) {}
+        }
+      });
+    }
+
+    function clearArcGeo() {
+      const empty = { type: 'FeatureCollection', features: [] };
+      const cSrc = map.getSource('flight-comets');
+      const hSrc = map.getSource('flight-heads');
+      if (cSrc) cSrc.setData(empty);
+      if (hSrc) hSrc.setData(empty);
+      arcFlights = [];
+    }
+
+    function stopArcSystem(fade) {
+      if (arcSpawnTimer) { clearTimeout(arcSpawnTimer); arcSpawnTimer = null; }
+      if (arcFadeRaf) { cancelAnimationFrame(arcFadeRaf); arcFadeRaf = null; }
+      if (!fade) {
+        if (arcRaf) { cancelAnimationFrame(arcRaf); arcRaf = null; }
+        clearArcGeo();
+        setArcLayersVisible(false);
+        resetArcLayerOpacities();
+        if (hubMarker && hubAdded) { hubMarker.remove(); hubAdded = false; }
+        return;
+      }
+      // 300ms 透明度淡出，再 visibility:none，避免硬切
+      const start = performance.now();
+      const dur = 300;
+      const step = (now) => {
+        const t = Math.min(1, (now - start) / dur);
+        const k = 1 - t;
+        Object.keys(ARC_LAYER_OPACITY).forEach(id => {
+          const meta = ARC_LAYER_OPACITY[id];
+          if (map.getLayer(id)) {
+            try { map.setPaintProperty(id, meta.prop, meta.full * k); } catch (e) {}
+          }
+        });
+        if (t < 1) {
+          arcFadeRaf = requestAnimationFrame(step);
+          return;
+        }
+        arcFadeRaf = null;
+        if (arcRaf) { cancelAnimationFrame(arcRaf); arcRaf = null; }
+        clearArcGeo();
+        setArcLayersVisible(false);
+        resetArcLayerOpacities();
+        if (hubMarker && hubAdded) { hubMarker.remove(); hubAdded = false; }
+      };
+      arcFadeRaf = requestAnimationFrame(step);
+    }
+
+    function startArcSystem() {
+      if (!ready || !map) return;
+      if (arcFadeRaf) { cancelAnimationFrame(arcFadeRaf); arcFadeRaf = null; }
+      ensureLayers();
+      resetArcLayerOpacities();
+      setArcLayersVisible(true);
+      ensureHubEmitter();
+      if (!arcRaf) arcRaf = requestAnimationFrame(tickArcs);
+      // 已在调度中则只刷新枢纽，避免 renderPOIs 反复叠加发射
+      if (arcSpawnTimer) return;
+      launchFlights(Math.min(2, MAX_ACTIVE_FLIGHTS));
+      scheduleNextSpawn();
+    }
+
+    function applyArcs(on) {
+      arcsOn = !!on;
+      if (!ready || !map) return;
+      if (arcsOn) startArcSystem();
+      else stopArcSystem(true);
+    }
+
+    function poiFingerprint(list) {
+      return list.map(p =>
+        p.id + '@' + p.lng + ',' + p.lat +
+        ':d' + (p.isDirty ? 1 : 0) +
+        ':a' + (p.aheadCount || 0) +
+        ':b' + (p.behindCount || 0)
+      ).join('|');
+    }
+
+    function beaconStatusClass(poi) {
+      if (poi && poi.isDirty) return 'status-dirty';
+      if (poi && (poi.aheadCount || 0) > 0) return 'status-ahead';
+      return 'status-clean';
+    }
+
+    function setDbg(msg) {
+      const el = document.getElementById('dbg');
+      if (el) el.textContent = msg;
+    }
+
+    function clearPoiMarkers() {
+      poiMarkers.forEach(m => { try { m.remove(); } catch (e) {} });
+      poiMarkers.clear();
+    }
+
+    function clusterCellPx() {
+      const z = map.getZoom();
+      if (z >= 11.5) return 0;
+      if (z >= 9.5) return 22;
+      if (z >= 7.5) return 30;
+      if (z >= 5.5) return 38;
+      return 48;
+    }
+
+    function buildClusters(list) {
+      const cell = clusterCellPx();
+      const items = [];
+      if (!cell) {
+        list.forEach(p => {
+          const ll = wgsOf(p);
+          if (!isFinite(ll[0]) || !isFinite(ll[1])) return;
+          items.push({ kind: 'point', id: p.id, pois: [p], ll });
+        });
+        return items;
+      }
+
+      const buckets = new Map();
+      list.forEach(p => {
+        // 选中节点单独成点，不并入聚类
+        if (hotId && p.id === hotId) {
+          const ll = wgsOf(p);
+          if (isFinite(ll[0]) && isFinite(ll[1])) {
+            items.push({ kind: 'point', id: p.id, pois: [p], ll, locked: true });
+          }
+          return;
+        }
+        const ll = wgsOf(p);
+        if (!isFinite(ll[0]) || !isFinite(ll[1])) return;
+        const pt = map.project(ll);
+        const gx = Math.floor(pt.x / cell);
+        const gy = Math.floor(pt.y / cell);
+        const key = gx + ':' + gy;
+        let b = buckets.get(key);
+        if (!b) {
+          b = { pois: [], sumX: 0, sumY: 0, sumLng: 0, sumLat: 0 };
+          buckets.set(key, b);
+        }
+        b.pois.push(p);
+        b.sumX += pt.x;
+        b.sumY += pt.y;
+        b.sumLng += ll[0];
+        b.sumLat += ll[1];
+      });
+
+      buckets.forEach((b, key) => {
+        const n = b.pois.length;
+        if (n === 1) {
+          const p = b.pois[0];
+          items.push({ kind: 'point', id: p.id, pois: [p], ll: wgsOf(p) });
+        } else {
+          const ll = [b.sumLng / n, b.sumLat / n];
+          items.push({
+            kind: 'cluster',
+            id: 'c:' + key,
+            pois: b.pois,
+            ll,
+            count: n
+          });
+        }
+      });
+      return items;
+    }
+
+    function makeBeaconEl(poi) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'beacon ' + beaconStatusClass(poi);
+      wrapper.dataset.id = poi.id;
+      const inner = document.createElement('div');
+      inner.className = 'beacon-inner';
+      inner.innerHTML =
+        '<div class="beacon-ring beacon-ring-outer"></div>' +
+        '<div class="beacon-ring"></div>' +
+        '<div class="beacon-core"></div>';
+      wrapper.appendChild(inner);
+      wrapper.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        post('cockpitSelect', { id: poi.id });
+      });
+      wrapper.addEventListener('mouseenter', () => post('cockpitHover', { id: poi.id }));
+      wrapper.addEventListener('mouseleave', () => post('cockpitHover', { id: null }));
+      return wrapper;
+    }
+
+    function makeClusterEl(cluster) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'cluster-badge';
+      wrapper.dataset.cluster = cluster.id;
+      const inner = document.createElement('div');
+      inner.className = 'cluster-inner';
+      inner.innerHTML =
+        '<div class="cluster-hex-rim"></div>' +
+        '<div class="cluster-hex-fill"></div>' +
+        '<div class="cluster-seg"></div>' +
+        '<div class="cluster-count"></div>';
+      inner.querySelector('.cluster-count').textContent = String(cluster.count);
+      wrapper.appendChild(inner);
+      wrapper.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        // 放大到聚类范围
+        const bounds = new maplibregl.LngLatBounds();
+        cluster.pois.forEach(p => bounds.extend(wgsOf(p)));
+        map.fitBounds(bounds, {
+          padding: { ...cameraPadding(), top: cameraPadding().top + 40 },
+          maxZoom: 12.5,
+          duration: 550,
+          essential: true
+        });
+      });
+      wrapper.addEventListener('mouseenter', () => {
+        map.getCanvas().style.cursor = 'pointer';
+      });
+      wrapper.addEventListener('mouseleave', () => {
+        map.getCanvas().style.cursor = '';
+      });
+      return wrapper;
+    }
+
+    function layoutMarkers() {
+      if (!ready || !map) return;
+      clearPoiMarkers();
+      const clusters = buildClusters(pois);
+      clusters.forEach(item => {
+        if (item.locked) return; // 选中由 lock-reticle 单独渲染
+        let el;
+        if (item.kind === 'cluster') {
+          el = makeClusterEl(item);
+        } else {
+          el = makeBeaconEl(item.pois[0]);
+          if (hotId && item.id === hotId) el.classList.add('hot');
+        }
+        const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+          .setLngLat(item.ll)
+          .addTo(map);
+        poiMarkers.set(item.id, marker);
+      });
+      setDbg('poi:' + pois.length + ' mk:' + poiMarkers.size);
+    }
+
+    function renderPOIs(force) {
+      if (!ready || !map) return;
+      ensureLayers();
+      map.resize();
+      const key = poiFingerprint(pois);
+      if (!force && key === lastPOIKey) {
+        applyArcs(arcsOn);
+        layoutMarkers();
+        setDbg('poi:' + pois.length + ' (cached)');
+        return;
+      }
+      lastPOIKey = key;
+
+      layoutMarkers();
+
+      const features = pois.map((poi, index) => ({
+        type: 'Feature',
+        id: index + 1,
+        properties: {
+          id: poi.id,
+          name: poi.name,
+          place: poi.place || '',
+          isDirty: !!poi.isDirty,
+          aheadCount: poi.aheadCount || 0,
+          behindCount: poi.behindCount || 0,
+          status: beaconStatusClass(poi)
+        },
+        geometry: { type: 'Point', coordinates: wgsOf(poi) }
+      }));
+      const src = map.getSource('pois');
+      if (src) {
+        try { src.setData({ type: 'FeatureCollection', features }); }
+        catch (err) { console.warn('pois setData failed', err); }
+      }
+
+      try {
+        if (map.getLayer('poi-circles')) map.setLayoutProperty('poi-circles', 'visibility', 'none');
+        if (map.getLayer('poi-halos')) map.setLayoutProperty('poi-halos', 'visibility', 'none');
+      } catch (e) {}
+
+      if (hotId) CockpitMap.highlight(hotId);
+      applyArcs(arcsOn);
+      post('cockpitDebug', { pois: pois.length, markers: poiMarkers.size });
+    }
+
+
+    function eonetCategoryId(props) {
+      const cats = (props && props.categories) || [];
+      if (!cats.length) return 'other';
+      const id = (cats[0].id || cats[0].title || 'other').toString();
+      return id;
+    }
+
+    function eonetPickCoords(feature) {
+      const g = feature.geometry;
+      const props = feature.properties || {};
+      const hist = Array.isArray(props.geometry) ? props.geometry : [];
+      // 优先取历史轨迹最新观测点
+      for (let i = hist.length - 1; i >= 0; i--) {
+        const h = hist[i];
+        const c = pickGeomCoords(h && h.type, h && h.coordinates);
+        if (c) return c;
+      }
+      return pickGeomCoords(g && g.type, g && g.coordinates);
+    }
+
+    function pickGeomCoords(type, coordinates) {
+      if (!coordinates) return null;
+      if (type === 'Point' && typeof coordinates[0] === 'number') return coordinates;
+      if (type === 'MultiPoint' && coordinates.length) return coordinates[coordinates.length - 1];
+      if (type === 'LineString' && coordinates.length) return coordinates[coordinates.length - 1];
+      if (type === 'MultiLineString' && coordinates.length) {
+        const line = coordinates[coordinates.length - 1];
+        return line && line.length ? line[line.length - 1] : null;
+      }
+      if (type === 'Polygon' && coordinates[0] && coordinates[0].length) return coordinates[0][0];
+      if (type === 'MultiPolygon' && coordinates[0] && coordinates[0][0]) return coordinates[0][0][0];
+      // 无 type 时：数字对 / 嵌套末点
+      if (typeof coordinates[0] === 'number') return coordinates;
+      if (Array.isArray(coordinates[0])) {
+        let cur = coordinates;
+        while (Array.isArray(cur[0])) cur = cur[cur.length - 1];
+        return cur;
+      }
+      return null;
+    }
+
+    function eonetPickDate(feature) {
+      const props = feature.properties || {};
+      const hist = Array.isArray(props.geometry) ? props.geometry : [];
+      for (let i = hist.length - 1; i >= 0; i--) {
+        if (hist[i] && hist[i].date) return hist[i].date;
+      }
+      return props.date || props.closed || '';
+    }
+
+    function normalizeEonetFC(raw) {
+      const feats = (raw && raw.features) || [];
+      const out = [];
+      for (const f of feats) {
+        const ll = eonetPickCoords(f);
+        if (!ll || !isFinite(ll[0]) || !isFinite(ll[1])) continue;
+        const props = f.properties || {};
+        const cat = eonetCategoryId(props);
+        out.push({
+          type: 'Feature',
+          properties: {
+            id: props.id || ('eonet-' + out.length),
+            title: props.title || '未命名事件',
+            category: cat,
+            categoryLabel: EONET_LABELS[cat] || (props.categories && props.categories[0] && props.categories[0].title) || '自然事件',
+            date: eonetPickDate(f),
+            lng: +ll[0],
+            lat: +ll[1],
+            color: EONET_COLORS[cat] || EONET_COLORS.other
+          },
+          geometry: { type: 'Point', coordinates: [+ll[0], +ll[1]] }
+        });
+      }
+      return { type: 'FeatureCollection', features: out };
+    }
+
+    function formatEonetDate(iso) {
+      if (!iso) return '—';
+      try {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return String(iso);
+        const y = d.getFullYear();
+        const m = d.getMonth() + 1;
+        const day = d.getDate();
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return y + '年' + m + '月' + day + '日 ' + hh + ':' + mm + ' UTC';
+      } catch (e) { return String(iso); }
+    }
+
+    function pushEonetData(fc) {
+      if (!map) return;
+      ensureLayers();
+      const src = map.getSource('eonet-events');
+      if (src) src.setData(fc || { type: 'FeatureCollection', features: [] });
+    }
+
+    function setEonetVisible(vis) {
+      ['eonet-pulse', 'eonet-ring', 'eonet-diamond'].forEach(id => {
+        if (map.getLayer(id)) {
+          try { map.setLayoutProperty(id, 'visibility', vis ? 'visible' : 'none'); } catch (e) {}
+        }
+      });
+    }
+
+    function closeEonetPopup() {
+      if (eonetPopup) {
+        try { eonetPopup.remove(); } catch (e) {}
+        eonetPopup = null;
+      }
+      eonetPopupPinned = false;
+    }
+
+    function showEonetPopup(feature, lngLat) {
+      if (!map || !feature) return;
+      const p = feature.properties || {};
+      const color = p.color || EONET_COLORS.other;
+      const html =
+        '<div class="eonet-card">' +
+          '<div class="eonet-cat" style="color:' + color + ';border-color:' + color + '99">' +
+            '◆ ' + (p.categoryLabel || 'EVENT') +
+          '</div>' +
+          '<div class="eonet-title">' + escapeHtml(p.title || '') + '</div>' +
+          '<div class="eonet-meta">时间 <span>' + escapeHtml(formatEonetDate(p.date)) + '</span></div>' +
+          '<div class="eonet-meta">坐标 <span>' +
+            Number(p.lng).toFixed(3) + ', ' + Number(p.lat).toFixed(3) +
+          '</span></div>' +
+        '</div>';
+      closeEonetPopup();
+      eonetPopup = new maplibregl.Popup({
+        closeButton: false,
+        closeOnClick: false,
+        offset: 14,
+        className: 'eonet-hud-popup',
+        maxWidth: '280px'
+      })
+        .setLngLat(lngLat)
+        .setHTML(html)
+        .addTo(map);
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function eonetFeatureAtPoint(point) {
+      if (!map || !eonetOn) return null;
+      const layers = ['eonet-diamond', 'eonet-ring', 'eonet-pulse'].filter(id => map.getLayer(id));
+      if (!layers.length) return null;
+      const feats = map.queryRenderedFeatures(point, { layers });
+      return feats && feats[0] ? feats[0] : null;
+    }
+
+    function bindEonetInteractions() {
+      if (!map || eonetBound) return;
+      eonetBound = true;
+      ['eonet-diamond', 'eonet-ring'].forEach(id => {
+        map.on('mouseenter', id, (e) => {
+          map.getCanvas().style.cursor = 'pointer';
+          if (!eonetPopupPinned && e.features && e.features[0]) {
+            showEonetPopup(e.features[0], e.lngLat);
+          }
+        });
+        map.on('mouseleave', id, () => {
+          map.getCanvas().style.cursor = '';
+          if (!eonetPopupPinned) closeEonetPopup();
+        });
+        map.on('click', id, (e) => {
+          if (!e.features || !e.features[0]) return;
+          if (e.originalEvent) {
+            e.originalEvent.stopPropagation();
+            e.originalEvent.preventDefault();
+          }
+          eonetPopupPinned = true;
+          showEonetPopup(e.features[0], e.lngLat);
+        });
+      });
+    }
+
+    function startEonetPulse() {
+      if (eonetPulseRaf) return;
+      const tick = (now) => {
+        eonetPulseRaf = null;
+        if (!eonetOn || !map || !map.getLayer('eonet-pulse')) return;
+        eonetPulseT = (now || performance.now()) / 1000;
+        const wave = 0.5 + 0.5 * Math.sin(eonetPulseT * 2.2);
+        try {
+          map.setPaintProperty('eonet-pulse', 'circle-radius', 10 + wave * 8);
+          map.setPaintProperty('eonet-pulse', 'circle-opacity', 0.08 + wave * 0.14);
+          map.setPaintProperty('eonet-ring', 'circle-stroke-opacity', 0.55 + wave * 0.35);
+        } catch (e) {}
+        eonetPulseRaf = requestAnimationFrame(tick);
+      };
+      eonetPulseRaf = requestAnimationFrame(tick);
+    }
+
+    function stopEonetPulse() {
+      if (eonetPulseRaf) { cancelAnimationFrame(eonetPulseRaf); eonetPulseRaf = null; }
+    }
+
+    async function fetchEonet(force) {
+      if (eonetFetching) return eonetCache;
+      if (eonetCache && !force) return eonetCache;
+      eonetFetching = true;
+      try {
+        const res = await fetch(EONET_URL, { method: 'GET', mode: 'cors', cache: 'no-cache' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const raw = await res.json();
+        eonetCache = normalizeEonetFC(raw);
+        return eonetCache;
+      } catch (err) {
+        console.warn('EONET fetch failed', err);
+        // 静默失败：保留旧缓存；无缓存则空集
+        if (!eonetCache) eonetCache = { type: 'FeatureCollection', features: [] };
+        return eonetCache;
+      } finally {
+        eonetFetching = false;
+      }
+    }
+
+    async function applyEonet(on, force) {
+      eonetOn = !!on;
+      if (!ready || !map) return;
+      ensureLayers();
+      if (!eonetOn) {
+        stopEonetPulse();
+        closeEonetPopup();
+        setEonetVisible(false);
+        return;
+      }
+      setEonetVisible(true);
+      const fc = await fetchEonet(!!force);
+      if (!eonetOn) return; // 拉取期间被关掉
+      pushEonetData(fc);
+      setEonetVisible(true);
+      startEonetPulse();
+    }
+
+
+
+    function windDirLabel(deg) {
+      const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+      const i = Math.round((((deg % 360) + 360) % 360) / 22.5) % 16;
+      return dirs[i];
+    }
+
+    function windViewBounds() {
+      const b = map.getBounds();
+      let west = b.getWest() - WIND_PAD_DEG;
+      let east = b.getEast() + WIND_PAD_DEG;
+      let south = b.getSouth() - WIND_PAD_DEG;
+      let north = b.getNorth() + WIND_PAD_DEG;
+      south = Math.max(-85, Math.min(85, south));
+      north = Math.max(-85, Math.min(85, north));
+      if (north - south < 2) {
+        const mid = (north + south) / 2;
+        south = mid - 1; north = mid + 1;
+      }
+      // 简单处理跨日界线：夹到连续区间
+      if (east - west < 2) {
+        const mid = (east + west) / 2;
+        west = mid - 1; east = mid + 1;
+      }
+      if (east - west > 340) {
+        // 近全球视野：限制跨度避免请求爆炸
+        const mid = (west + east) / 2;
+        west = mid - 170; east = mid + 170;
+      }
+      return { west, south, east, north };
+    }
+
+    function buildWindGridMeta(bounds) {
+      const { west, south, east, north } = bounds;
+      const nx = WIND_GRID_N;
+      const ny = WIND_GRID_N;
+      const stepLon = (east - west) / Math.max(1, nx - 1);
+      const stepLat = (north - south) / Math.max(1, ny - 1);
+      const lons = [];
+      const lats = [];
+      for (let i = 0; i < nx; i++) lons.push(+(west + stepLon * i).toFixed(4));
+      for (let j = 0; j < ny; j++) lats.push(+(south + stepLat * j).toFixed(4));
+      const points = [];
+      for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+          points.push({ lat: lats[j], lon: lons[i], i, j });
+        }
+      }
+      const key = [
+        west.toFixed(2), south.toFixed(2), east.toFixed(2), north.toFixed(2),
+        nx, ny
+      ].join('|');
+      return { lats, lons, points, nx, ny, stepLon, stepLat, west, south, east, north, key };
+    }
+
+    function meteoToUV(speed, dir) {
+      const rad = dir * Math.PI / 180;
+      return {
+        u: -speed * Math.sin(rad),
+        v: -speed * Math.cos(rad)
+      };
+    }
+
+    async function fetchWindBatch(points) {
+      const lat = points.map(p => p.lat).join(',');
+      const lon = points.map(p => p.lon).join(',');
+      const url = WIND_API +
+        '?latitude=' + encodeURIComponent(lat) +
+        '&longitude=' + encodeURIComponent(lon) +
+        '&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms';
+      const res = await fetch(url, { method: 'GET', mode: 'cors', cache: 'no-cache' });
+      if (!res.ok) throw new Error('wind HTTP ' + res.status);
+      const data = await res.json();
+      return Array.isArray(data) ? data : [data];
+    }
+
+    function windFieldCovers(bounds, field) {
+      if (!field) return false;
+      return bounds.west >= field.west &&
+        bounds.east <= field.east &&
+        bounds.south >= field.south &&
+        bounds.north <= field.north;
+    }
+
+    async function fetchWindField(force) {
+      if (!map) return windField;
+      const bounds = windViewBounds();
+      const meta = buildWindGridMeta(bounds);
+      if (
+        !force &&
+        windField &&
+        windField.key === meta.key &&
+        (Date.now() - windField.fetchedAt) < WIND_CACHE_MS
+      ) {
+        return windField;
+      }
+      // 视野仍在旧网格内且未过期：复用
+      if (
+        !force &&
+        windField &&
+        (Date.now() - windField.fetchedAt) < WIND_CACHE_MS &&
+        windFieldCovers(bounds, windField)
+      ) {
+        return windField;
+      }
+      if (windFetching) return windField;
+      windFetching = true;
+      const seq = ++windFetchSeq;
+      try {
+        const u = new Float32Array(meta.nx * meta.ny);
+        const v = new Float32Array(meta.nx * meta.ny);
+        u.fill(NaN); v.fill(NaN);
+
+        const chunks = [];
+        for (let i = 0; i < meta.points.length; i += WIND_BATCH) {
+          chunks.push(meta.points.slice(i, i + WIND_BATCH));
+        }
+        let cursor = 0;
+        async function worker() {
+          while (cursor < chunks.length) {
+            const idx = cursor++;
+            const batch = chunks[idx];
+            const rows = await fetchWindBatch(batch);
+            for (let k = 0; k < batch.length; k++) {
+              const pt = batch[k];
+              const row = rows[k];
+              const cur = row && row.current;
+              if (!cur) continue;
+              const speed = +cur.wind_speed_10m;
+              const dir = +cur.wind_direction_10m;
+              if (!isFinite(speed) || !isFinite(dir)) continue;
+              const uv = meteoToUV(speed, dir);
+              const oi = pt.j * meta.nx + pt.i;
+              u[oi] = uv.u;
+              v[oi] = uv.v;
+            }
+          }
+        }
+        await Promise.all([worker(), worker(), worker()]);
+        if (seq !== windFetchSeq) return windField; // 过期请求丢弃
+
+        windField = {
+          lats: meta.lats,
+          lons: meta.lons,
+          nx: meta.nx,
+          ny: meta.ny,
+          stepLon: meta.stepLon,
+          stepLat: meta.stepLat,
+          west: meta.west,
+          south: meta.south,
+          east: meta.east,
+          north: meta.north,
+          key: meta.key,
+          u, v,
+          fetchedAt: Date.now()
+        };
+        return windField;
+      } catch (err) {
+        console.warn('wind fetch failed', err);
+        return windField;
+      } finally {
+        windFetching = false;
+      }
+    }
+
+    function sampleWind(lon, lat) {
+      const f = windField;
+      if (!f) return null;
+      if (lon < f.lons[0] || lon > f.lons[f.nx - 1] || lat < f.lats[0] || lat > f.lats[f.ny - 1]) {
+        return null;
+      }
+      const x = (lon - f.lons[0]) / f.stepLon;
+      const y = (lat - f.lats[0]) / f.stepLat;
+      const x0 = Math.floor(x);
+      const y0 = Math.floor(y);
+      const x1 = Math.min(x0 + 1, f.nx - 1);
+      const y1 = Math.min(y0 + 1, f.ny - 1);
+      const tx = x - x0;
+      const ty = y - y0;
+      const i00 = y0 * f.nx + x0;
+      const i10 = y0 * f.nx + x1;
+      const i01 = y1 * f.nx + x0;
+      const i11 = y1 * f.nx + x1;
+      const u00 = f.u[i00], u10 = f.u[i10], u01 = f.u[i01], u11 = f.u[i11];
+      const v00 = f.v[i00], v10 = f.v[i10], v01 = f.v[i01], v11 = f.v[i11];
+      if (![u00,u10,u01,u11,v00,v10,v01,v11].every(isFinite)) return null;
+      const u = u00 * (1 - tx) * (1 - ty) + u10 * tx * (1 - ty) + u01 * (1 - tx) * ty + u11 * tx * ty;
+      const v = v00 * (1 - tx) * (1 - ty) + v10 * tx * (1 - ty) + v01 * (1 - tx) * ty + v11 * tx * ty;
+      return { u, v, speed: Math.hypot(u, v) };
+    }
+
+    function ensureWindCanvas() {
+      if (windCanvas || !map) return;
+      const container = map.getCanvasContainer() || map.getContainer();
+      windCanvas = document.createElement('canvas');
+      windCanvas.id = 'wind-layer';
+      container.appendChild(windCanvas);
+      windCtx = windCanvas.getContext('2d', { alpha: true });
+      resizeWindCanvas();
+    }
+
+    function resizeWindCanvas() {
+      if (!windCanvas || !map) return;
+      const canvas = map.getCanvas();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      windCanvas.width = Math.max(1, Math.floor(w * dpr));
+      windCanvas.height = Math.max(1, Math.floor(h * dpr));
+      windCanvas.style.width = w + 'px';
+      windCanvas.style.height = h + 'px';
+      if (windCtx) {
+        windCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        windCtx.clearRect(0, 0, w, h);
+      }
+    }
+
+    function windSpawnBounds() {
+      if (windField) {
+        return {
+          west: windField.west,
+          south: windField.south,
+          east: windField.east,
+          north: windField.north
+        };
+      }
+      if (map) return windViewBounds();
+      return { west: 72, south: 14, east: 138, north: 54 };
+    }
+
+    function spawnWindParticle(p) {
+      const b = windSpawnBounds();
+      p.lon = b.west + Math.random() * (b.east - b.west);
+      p.lat = b.south + Math.random() * (b.north - b.south);
+      p.age = 0;
+      p.life = 90 + Math.floor(Math.random() * 50);
+      p.trail = [{ lon: p.lon, lat: p.lat }];
+    }
+
+    function resetWindParticles() {
+      windParticles = [];
+      for (let i = 0; i < WIND_PARTICLE_COUNT; i++) {
+        const p = {};
+        spawnWindParticle(p);
+        windParticles.push(p);
+      }
+    }
+
+    function setWindHud(text, on) {
+      const el = document.getElementById('wind-hud');
+      if (!el) return;
+      if (on) {
+        el.textContent = text;
+        el.classList.add('on');
+      } else {
+        el.classList.remove('on');
+      }
+    }
+
+    function updateWindTelemetry() {
+      // 未悬停地图：不显示空横杠；仅命中风场网格时显示实时风速风向
+      if (!windOn || !windMouseLngLat) {
+        setWindHud('', false);
+        return;
+      }
+      const uv = sampleWind(windMouseLngLat.lng, windMouseLngLat.lat);
+      if (!uv) {
+        setWindHud('', false);
+        return;
+      }
+      const dir = (Math.atan2(-uv.u, -uv.v) * 180 / Math.PI + 360) % 360;
+      setWindHud('WIND ' + uv.speed.toFixed(1) + ' m/s · ' + windDirLabel(dir), true);
+    }
+
+    function applyDetailChrome() {
+      const windEl = document.getElementById('wind-hud');
+      const dbgEl = document.getElementById('dbg');
+      if (windEl) windEl.classList.toggle('detail-dock', !!detailOpen);
+      if (dbgEl) dbgEl.classList.toggle('detail-dock', !!detailOpen);
+    }
+
+    function drawWindTrail(trail, headAlpha) {
+      if (!trail || trail.length < 2) return;
+      const pts = [];
+      for (let i = 0; i < trail.length; i++) {
+        const scr = map.project([trail[i].lon, trail[i].lat]);
+        pts.push(scr);
+      }
+      windCtx.lineCap = 'round';
+      windCtx.lineJoin = 'round';
+      windCtx.lineWidth = 1.2;
+      // 分段白色渐变：尾透明 → 头半透明
+      for (let i = 1; i < pts.length; i++) {
+        const t = i / (pts.length - 1);
+        const a = t * headAlpha;
+        windCtx.strokeStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
+        windCtx.beginPath();
+        windCtx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        windCtx.lineTo(pts[i].x, pts[i].y);
+        windCtx.stroke();
+      }
+    }
+
+    function tickWind(ts) {
+      windRaf = null;
+      if (pageSuspended || !windOn || !windCtx || !map || !windField) return;
+      const w = windCanvas.clientWidth;
+      const h = windCanvas.clientHeight;
+      const dt = windLastTs ? Math.min(0.05, (ts - windLastTs) / 1000) : 0.016;
+      windLastTs = ts;
+
+      // 每帧彻底清屏，杜绝灰线残影；轨迹靠经纬度队列 + 实时 project 贴合地图
+      windCtx.setTransform(1, 0, 0, 1, 0, 0);
+      windCtx.clearRect(0, 0, windCanvas.width, windCanvas.height);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      windCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const probe = 0.02;
+      const frameNorm = dt / 0.016;
+      const f = windField;
+
+      for (let i = 0; i < windParticles.length; i++) {
+        const p = windParticles[i];
+        const uv = sampleWind(p.lon, p.lat);
+        if (!uv || uv.speed < 0.05 || p.age > p.life) {
+          spawnWindParticle(p);
+          continue;
+        }
+        const scr = map.project([p.lon, p.lat]);
+        const probePt = map.project([p.lon + uv.u * probe, p.lat + uv.v * probe]);
+        let dx = probePt.x - scr.x;
+        let dy = probePt.y - scr.y;
+        const len = Math.hypot(dx, dy) || 1e-6;
+        const desiredPx = Math.max(0.55, Math.min(1.35, uv.speed * WIND_PX_PER_MS)) * frameNorm;
+        const s = desiredPx / len;
+        const next = map.unproject([scr.x + dx * s, scr.y + dy * s]);
+        p.lon = next.lng;
+        p.lat = next.lat;
+        p.age++;
+        p.trail.push({ lon: p.lon, lat: p.lat });
+        if (p.trail.length > WIND_TRAIL_LEN) p.trail.shift();
+
+        const outField =
+          p.lon < f.west || p.lon > f.east || p.lat < f.south || p.lat > f.north;
+        const scr2 = map.project([p.lon, p.lat]);
+        const outView =
+          scr2.x < -60 || scr2.y < -60 || scr2.x > w + 60 || scr2.y > h + 60;
+        if (outField || outView) {
+          spawnWindParticle(p);
+          continue;
+        }
+
+        // 强风略提亮，最高 0.7
+        const headAlpha = Math.min(0.7, 0.42 + Math.min(uv.speed, 16) / 40);
+        drawWindTrail(p.trail, headAlpha);
+      }
+
+      windRaf = requestAnimationFrame(tickWind);
+    }
+
+    function startWindLoop() {
+      if (windRaf) return;
+      windLastTs = 0;
+      if (windCanvas) windCanvas.classList.add('on');
+      windRaf = requestAnimationFrame(tickWind);
+    }
+
+    function stopWindLoop() {
+      if (windRaf) { cancelAnimationFrame(windRaf); windRaf = null; }
+      windLastTs = 0;
+      if (windBoundsTimer) { clearTimeout(windBoundsTimer); windBoundsTimer = null; }
+      if (windCanvas) {
+        windCanvas.classList.remove('on');
+        if (windCtx) {
+          windCtx.setTransform(1, 0, 0, 1, 0, 0);
+          windCtx.clearRect(0, 0, windCanvas.width, windCanvas.height);
+        }
+      }
+      setWindHud('', false);
+    }
+
+    function scheduleWindResize() {
+      if (windResizeTimer) clearTimeout(windResizeTimer);
+      windResizeTimer = setTimeout(() => {
+        windResizeTimer = null;
+        if (!windOn) return;
+        resizeWindCanvas();
+      }, 80);
+    }
+
+    function scheduleWindBoundsRefresh() {
+      if (windBoundsTimer) clearTimeout(windBoundsTimer);
+      windBoundsTimer = setTimeout(async () => {
+        windBoundsTimer = null;
+        if (!windOn || !map) return;
+        const field = await fetchWindField(false);
+        if (!windOn || !field) return;
+        // 网格更新后把越界粒子重生到新范围，不清空全部以免闪烁
+        for (const p of windParticles) {
+          if (
+            p.lon < field.west || p.lon > field.east ||
+            p.lat < field.south || p.lat > field.north
+          ) {
+            spawnWindParticle(p);
+          }
+        }
+        updateWindTelemetry();
+      }, 400);
+    }
+
+    function bindWindEvents() {
+      if (!map || windBound) return;
+      windBound = true;
+      map.on('resize', scheduleWindResize);
+      map.on('moveend', scheduleWindBoundsRefresh);
+      map.on('zoomend', () => {
+        scheduleWindResize();
+        scheduleWindBoundsRefresh();
+      });
+      map.on('mousemove', (e) => {
+        if (!windOn) return;
+        windMouseLngLat = e.lngLat;
+        updateWindTelemetry();
+      });
+      map.on('mouseout', () => {
+        windMouseLngLat = null;
+        setWindHud('', false);
+      });
+    }
+
+    async function applyWind(on) {
+      windOn = !!on;
+      if (!ready || !map) return;
+      bindWindEvents();
+      if (!windOn) {
+        stopWindLoop();
+        return;
+      }
+      ensureWindCanvas();
+      resizeWindCanvas();
+      // 加载阶段不常驻空横杠；有鼠标悬停时才显示风速
+      setWindHud('', false);
+      const field = await fetchWindField(true);
+      if (!windOn) return;
+      if (!field) {
+        setWindHud('', false);
+        return;
+      }
+      resetWindParticles();
+      updateWindTelemetry();
+      startWindLoop();
+    }
+
+
+    window.CockpitMap = {
+      setPOIs(list) {
+        pois = Array.isArray(list) ? list : [];
+        if (ready) renderPOIs(true);
+        else setDbg('wait ready, queued ' + pois.length);
+      },
+      setPOIsBase64(b64) {
+        try {
+          const json = decodeURIComponent(escape(atob(b64)));
+          const list = JSON.parse(json);
+          CockpitMap.setPOIs(list);
+        } catch (err) {
+          console.warn('setPOIsBase64 failed', err);
+          setDbg('b64 err');
+          post('cockpitDebug', { error: String(err) });
+        }
+      },
+      highlight(id) {
+        hotId = id || null;
+        if (!ready) return;
+        layoutMarkers();
+        if (!hotId) {
+          hidePulse();
+          return;
+        }
+        const poi = pois.find(p => p.id === hotId);
+        if (!poi) { hidePulse(); return; }
+        showPulseAt(wgsOf(poi), poi);
+      },
+      setDetailOpen(v) {
+        detailOpen = !!v;
+        applyDetailChrome();
+      },
+      /** 固定主枢纽 → 目标基地：单次高光脉冲飞线（选中/⌘K 飞入时触发） */
+      triggerFlightPulse(targetId) {
+        if (!ready || !map || !targetId) return;
+        const poi = pois.find(p => p.id === targetId);
+        if (!poi) return;
+        ensureLayers();
+        setArcLayersVisible(true);
+        const hub = gcj02ToWgs84(XIANGAN_HUB[0], XIANGAN_HUB[1]);
+        const targetLl = wgsOf(poi);
+        if (Math.hypot(targetLl[0] - hub[0], targetLl[1] - hub[1]) < 0.02) return;
+        // 允许短暂超过 MAX，保证选中反馈一定发出
+        const path = bezierArc(hub, targetLl, ARC_SAMPLES);
+        arcFlights.push({
+          id: ++arcFlightSeq,
+          path,
+          start: performance.now(),
+          duration: 1450,
+          targetLl,
+          ease: 'cubic',
+          tailFrac: 0.38,
+          pulse: true
+        });
+        if (!arcRaf) arcRaf = requestAnimationFrame(tickArcs);
+      },
+      flyTo(id) {
+        const poi = pois.find(p => p.id === id);
+        if (!poi || !map) return;
+        if (flying) {
+          map.stop();
+        }
+        CockpitMap.highlight(id);
+        flying = true;
+        map.flyTo({
+          center: wgsOf(poi),
+          zoom: 14,
+          pitch: 45,
+          bearing: -12,
+          padding: cameraPadding(),
+          duration: 800,
+          curve: 1.2,
+          essential: true
+        });
+        map.once('moveend', () => { flying = false; layoutMarkers(); });
+      },
+      zoomBy(delta) {
+        if (!map || flying) return;
+        map.easeTo({ zoom: map.getZoom() + delta, padding: cameraPadding(), duration: 180 });
+        layoutDirty = true;
+      },
+      setDark(v) {
+        const next = !!v;
+        if (!map) { dark = next; return; }
+        if (next === dark && map.isStyleLoaded()) return;
+        dark = next;
+        lastPOIKey = '';
+        hidePulse();
+        pulseMarker = null;
+        pulseAdded = false;
+        clearPoiMarkers();
+        // 样式重载会清 source/layer，飞线调度需硬重置后再由 renderPOIs 拉起
+        stopArcSystem(false);
+        hubMarker = null;
+        hubAdded = false;
+        map.setStyle(dark ? STYLES.dark : STYLES.light);
+        map.once('style.load', () => {
+          eonetBound = false;
+          ensureLayers();
+          enhanceBasemap();
+          applyBuildings(buildingsOn);
+          renderPOIs(true);
+          if (eonetOn) applyEonet(true, false);
+          // 风场 canvas 随样式重建
+          windBound = false;
+          windCanvas = null;
+          windCtx = null;
+          if (windOn) applyWind(true);
+          if (!hotId) applyDefaultView(false);
+        });
+      },
+      setBuildings(v) {
+        if (!ready) { buildingsOn = !!v; return; }
+        applyBuildings(!!v);
+      },
+      setArcs(v) {
+        if (!ready) { arcsOn = !!v; return; }
+        applyArcs(!!v);
+      },
+      setEonet(v, force) {
+        if (!ready) { eonetOn = !!v; return; }
+        applyEonet(!!v, !!force);
+      },
+      refreshEonet() {
+        if (!ready) return;
+        applyEonet(true, true);
+      },
+      setWind(v) {
+        if (!ready) { windOn = !!v; return; }
+        applyWind(!!v);
+      },
+      setSuspended(v) {
+        pageSuspended = !!v;
+        if (pageSuspended) {
+          if (windRaf) { cancelAnimationFrame(windRaf); windRaf = null; }
+          stopArcSystem(false);
+          const layer = document.getElementById('wind-layer');
+          if (layer) layer.style.opacity = '0';
+        } else if (ready) {
+          if (windOn) applyWind(true);
+          if (arcsOn) startArcSystem();
+        }
+      },
+      resetView() {
+        if (!map) return;
+        CockpitMap.highlight(null);
+        flying = true;
+        applyDefaultView(true);
+        map.once('moveend', () => { flying = false; layoutMarkers(); });
+      }
+    };
+
+    initMap();
+  </script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-Hans" data-type="software">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="page-type" content="software" />
+  <meta name="site-kind" content="software" />
+  <title>git驾驶舱 — 本地 Git 作战地图</title>
+  <meta name="description" content="macOS 原生驾驶舱：地图落点、仓库扫描、窗口调度与指令磁贴。本地优先，暗色 HUD。" />
+  <meta property="og:title" content="git驾驶舱" />
+  <meta property="og:description" content="把本地 Git 仓库摊在地图上，一屏调度提交、窗口与指令。" />
+  <meta property="og:image" content="assets/shot-map.jpg" />
+  <link rel="icon" href="assets/icon.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="top">
+    <a class="brand" href="#top">
+      <img src="assets/icon.png" width="36" height="36" alt="" />
+      <span>git驾驶舱</span>
+    </a>
+    <nav class="nav">
+      <a href="#map">地图</a>
+      <a href="#launcher">指令</a>
+      <a href="#windows">调度</a>
+      <a href="#download" class="nav-cta">下载</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero" data-enter>
+      <div class="hero-copy">
+        <p class="eyebrow">macOS · Native · Local-first</p>
+        <h1>git<span>驾驶舱</span></h1>
+        <p class="lede">把本地仓库摊在地图上。扫仓、落点、飞线、窗口调度与指令磁贴，一屏作战。</p>
+        <div class="cta-row">
+          <a class="btn primary" href="download/git-cockpit-latest.zip">下载 macOS 版</a>
+          <a class="btn ghost" href="https://github.com/CCharlie-xiu/git-cockpit" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p class="meta">v0.2.0 · Apple Silicon / Intel · 解压即用</p>
+      </div>
+      <div class="hero-stage">
+        <div class="window-chrome">
+          <span></span><span></span><span></span>
+          <em>Mission Map</em>
+        </div>
+        <img class="hero-shot" src="assets/shot-map.jpg" alt="git驾驶舱作战地图界面" width="1600" height="900" />
+        <div class="orbit" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section id="map" class="feature">
+      <div class="feature-text">
+        <p class="eyebrow">01 · Mission Map</p>
+        <h2>基地落点，一眼扫清</h2>
+        <p>自动扫描本地 Git 资料库，按城市聚合成六边形信标。点选飞入，抽屉展开分支与近期提交。</p>
+        <ul>
+          <li>暗色底图 · 3D 建筑 · 风场与飞线</li>
+          <li>KPI：资料库 / 活动提交 / 待处理</li>
+          <li>嵌套仓库深度扫描，按需拉取 log</li>
+        </ul>
+      </div>
+      <figure class="shot-frame">
+        <img src="assets/shot-map.jpg" alt="作战地图与 POI 列表面板" width="1600" height="900" />
+      </figure>
+    </section>
+
+    <section id="launcher" class="feature flip">
+      <div class="feature-text">
+        <p class="eyebrow">02 · Action Magnets</p>
+        <h2>指令磁贴，连招触发</h2>
+        <p>高频协议做成磁铁卡片：宏、Shell、快捷指令、SOP。右侧抽屉核对步骤，一键触发。</p>
+        <ul>
+          <li>⌘K 搜索动作 / 协议 / 场景</li>
+          <li>快捷键磁贴，方向键浏览</li>
+          <li>交互步骤清单，防止漏检</li>
+        </ul>
+      </div>
+      <figure class="shot-frame">
+        <img src="assets/shot-launcher.jpg" alt="指令磁贴与步骤核对抽屉" width="1600" height="900" />
+      </figure>
+    </section>
+
+    <section id="windows" class="feature">
+      <div class="feature-text">
+        <p class="eyebrow">03 · Window Dispatch</p>
+        <h2>窗口调度，秒切焦点</h2>
+        <p>运行中应用与窗口卡片同屏。搜索标题或应用名，回车切换；权限提示引导屏幕录制与辅助功能。</p>
+        <ul>
+          <li>⌥Space 全局唤起</li>
+          <li>⌘1–9 直达前九窗</li>
+          <li>与地图页保活共存，无白闪</li>
+        </ul>
+      </div>
+      <figure class="shot-frame">
+        <img src="assets/shot-windows.jpg" alt="窗口调度卡片网格" width="1600" height="900" />
+      </figure>
+    </section>
+
+    <section class="stack">
+      <p class="eyebrow center">Built for the desk</p>
+      <h2 class="center">原生 Swift · 暗色 HUD · 本地优先</h2>
+      <div class="stack-grid">
+        <article>
+          <h3>SwiftUI + AppKit</h3>
+          <p>非 Electron。常驻侧栏、vibrancy 与窗口层级走系统层。</p>
+        </article>
+        <article>
+          <h3>MapLibre</h3>
+          <p>免 Key 底图，GeoJSON 撒点，flyTo 与脉冲信标。</p>
+        </article>
+        <article>
+          <h3>Git 实况</h3>
+          <p>status / log 按需刷新，脏仓与 ahead/behind 进 KPI。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="download" class="download">
+      <div class="download-card">
+        <img class="dl-icon" src="assets/icon.png" width="88" height="88" alt="" />
+        <div>
+          <h2>下载 git驾驶舱</h2>
+          <p>v0.2.0 · 约 3.6 MB · 解压打开 <code>git驾驶舱.app</code></p>
+          <div class="cta-row">
+            <a class="btn primary" href="download/git-cockpit-latest.zip">获取 zip</a>
+            <a class="btn ghost" href="https://github.com/CCharlie-xiu/git-cockpit" target="_blank" rel="noopener">源码</a>
+          </div>
+          <p class="note">首次打开若被 Gatekeeper 拦截：系统设置 → 隐私与安全性 → 仍要打开。窗口标题需屏幕录制 / 辅助功能权限。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>git驾驶舱 · CCharlie-xiu</span>
+    <span>演示界面为脱敏假数据，非真实仓库</span>
+  </footer>
+
+  <script>
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) e.target.classList.add('in'); });
+    }, { threshold: 0.18 });
+    document.querySelectorAll('.feature, .stack, .download-card, .hero').forEach((el) => io.observe(el));
+  </script>
+</body>
+</html>
