@@ -1,3 +1,4 @@
+2026-11-30 | change | Pages 参照 dovetail.com/enterprise 重设计：纯黑左对齐 Hero、白底主按钮、左功能列表+右大图
 2026-11-30 | change | Pages 整页重设计：居中品牌 Hero + 全宽真机截图主角；Schibsted Grotesk / Source Serif；去霓虹侧栏模板
 2026-11-30 | change | Pages Hero 换真机截图 docs/assets/shot-map-real.png（demo 脱敏 + 风场可见）
 2026-11-30 | change | 风场：setSuspended 恢复时清除 canvas 内联 opacity=0（此前切页后粒子不可见）
