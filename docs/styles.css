@@ -115,10 +115,10 @@ main,
 .btn:hover { transform: translateY(-1px); }
 .btn:active { transform: translateY(1px); }
 .btn-light {
-  background: #fff;
-  color: #000;
+  background: #ffffff !important;
+  color: #000000 !important;
 }
-.btn-light:hover { background: #f5f5f5; }
+.btn-light:hover { background: #f3f3f3 !important; }
 .btn-ghost {
   background: transparent;
   color: var(--ink);
@@ -132,6 +132,8 @@ main,
 }
 
 .hero {
+  display: block;
+  text-align: left;
   padding: 5.5rem var(--edge) 2.5rem;
   max-width: calc(var(--max) + 2 * var(--edge));
   margin: 0 auto;
@@ -146,11 +148,11 @@ main,
 }
 .hero h1 {
   margin: 0;
-  max-width: 11ch;
-  font-size: clamp(2.8rem, 7vw, 4.75rem);
-  font-weight: 650;
-  letter-spacing: -0.045em;
-  line-height: 1.02;
+  max-width: 9em;
+  font-size: clamp(2.6rem, 6.2vw, 4.4rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
 }
 .lede {
   margin: 1.25rem 0 1.75rem;
@@ -214,7 +216,7 @@ main,
   font-size: clamp(1.8rem, 3.8vw, 2.7rem);
   letter-spacing: -0.035em;
   line-height: 1.12;
-  font-weight: 650;
+  font-weight: 700;
 }
 .features-copy p {
   margin: 0 0 1.4rem;
