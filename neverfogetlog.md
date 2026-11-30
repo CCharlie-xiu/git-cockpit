@@ -1,3 +1,4 @@
+2026-11-30 | change | Pages 整页重设计：居中品牌 Hero + 全宽真机截图主角；Schibsted Grotesk / Source Serif；去霓虹侧栏模板
 2026-11-30 | change | Pages Hero 换真机截图 docs/assets/shot-map-real.png（demo 脱敏 + 风场可见）
 2026-11-30 | change | 风场：setSuspended 恢复时清除 canvas 内联 opacity=0（此前切页后粒子不可见）
 2026-11-30 | change | Pages 产品页去霓虹/整屏空白：炭灰质感 + Tab 真机感 UI 示意 + Gatekeeper 提示/页脚 Releases·Issues
