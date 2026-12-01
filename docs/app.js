@@ -73,11 +73,47 @@
     revealables.forEach((el) => el.classList.add("is-in"));
   }
 
-  /* ---------------- tabs ---------------- */
+  /* ---------------- tabs (spring pill + staggered panels) ---------------- */
+  const tablist = document.querySelector(".tabs");
   const tabs = Array.from(document.querySelectorAll(".tab"));
   const panels = Array.from(document.querySelectorAll(".panel-grid"));
+  const pill = tablist?.querySelector(".tab-pill");
+  let activeId = tabs.find((t) => t.classList.contains("is-on"))?.getAttribute("aria-controls") || panels[0]?.id;
+  let tabTimer = 0;
+
+  function syncPill(instant) {
+    if (!tablist || !pill) return;
+    const on = tabs.find((t) => t.classList.contains("is-on"));
+    if (!on) return;
+    const tr = tablist.getBoundingClientRect();
+    const br = on.getBoundingClientRect();
+    const x = br.left - tr.left - tablist.clientLeft;
+    if (instant) pill.style.transition = "none";
+    tablist.style.setProperty("--pill-x", `${Math.round(x)}px`);
+    tablist.style.setProperty("--pill-w", `${Math.round(br.width)}px`);
+    tablist.style.setProperty("--pill-opacity", "1");
+    if (instant) {
+      void pill.offsetWidth;
+      pill.style.transition = "";
+    }
+  }
+
+  function clearMotion(panel) {
+    panel.classList.remove("is-enter-fwd", "is-enter-back", "is-exit-fwd", "is-exit-back");
+  }
 
   function activate(id, focus) {
+    if (!id || id === activeId) {
+      syncPill();
+      return;
+    }
+    const next = panels.find((p) => p.id === id);
+    const prev = panels.find((p) => p.id === activeId);
+    const nextIdx = panels.indexOf(next);
+    const prevIdx = panels.indexOf(prev);
+    const fwd = nextIdx >= prevIdx;
+    const dir = fwd ? "fwd" : "back";
+
     tabs.forEach((tab) => {
       const on = tab.getAttribute("aria-controls") === id;
       tab.classList.toggle("is-on", on);
@@ -85,11 +121,43 @@
       tab.tabIndex = on ? 0 : -1;
       if (on && focus) tab.focus({ preventScroll: true });
     });
-    panels.forEach((panel) => {
-      const on = panel.id === id;
-      panel.classList.toggle("is-on", on);
-      panel.hidden = !on;
-    });
+    syncPill();
+
+    if (reduce.matches || !prev || !next) {
+      panels.forEach((panel) => {
+        const on = panel.id === id;
+        clearMotion(panel);
+        panel.classList.toggle("is-on", on);
+        panel.hidden = !on;
+      });
+      activeId = id;
+      return;
+    }
+
+    clearTimeout(tabTimer);
+    clearMotion(prev);
+    clearMotion(next);
+
+    prev.classList.remove("is-on");
+    prev.classList.add(fwd ? "is-exit-fwd" : "is-exit-back");
+    prev.hidden = false;
+
+    next.hidden = false;
+    next.classList.add(fwd ? "is-enter-fwd" : "is-enter-back");
+    void next.offsetWidth;
+    next.classList.add("is-on");
+    next.classList.remove(fwd ? "is-enter-fwd" : "is-enter-back");
+
+    activeId = id;
+    tabTimer = window.setTimeout(() => {
+      panels.forEach((panel) => {
+        if (panel.id !== activeId) {
+          panel.hidden = true;
+          panel.classList.remove("is-on");
+        }
+        clearMotion(panel);
+      });
+    }, 380);
   }
 
   tabs.forEach((tab, i) => {
@@ -106,6 +174,32 @@
       activate(tabs[next].getAttribute("aria-controls"), true);
     });
   });
+
+  requestAnimationFrame(() => syncPill(true));
+  window.addEventListener("resize", () => syncPill(true));
+  if (document.fonts?.ready) document.fonts.ready.then(() => syncPill(true));
+
+  /* ---------------- shot parallax (1–2°) ---------------- */
+  if (!reduce.matches) {
+    document.querySelectorAll("[data-parallax]").forEach((shot) => {
+      let frame = 0;
+      shot.addEventListener("pointermove", (e) => {
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          const r = shot.getBoundingClientRect();
+          const x = (e.clientX - r.left) / r.width - 0.5;
+          const y = (e.clientY - r.top) / r.height - 0.5;
+          shot.style.setProperty("--rx", `${(-y * 1.6).toFixed(2)}deg`);
+          shot.style.setProperty("--ry", `${(x * 1.8).toFixed(2)}deg`);
+        });
+      });
+      shot.addEventListener("pointerleave", () => {
+        shot.style.setProperty("--rx", "0deg");
+        shot.style.setProperty("--ry", "0deg");
+      });
+    });
+  }
 
   /* ---------------- 复制命令 ---------------- */
   document.querySelectorAll("[data-copy]").forEach((btn) => {
