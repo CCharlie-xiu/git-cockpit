@@ -308,11 +308,10 @@ code { font-family: var(--mono); font-size: 0.9em; }
   overflow: hidden;
   border-radius: var(--radius);
   border: 1px solid rgba(24, 24, 27, 0.14);
-  background: var(--app-bg);
+  background: transparent;
   box-shadow: var(--shadow-lift);
-  aspect-ratio: 16 / 10;
 }
-.product-frame img { width: 100%; height: 100%; object-fit: contain; display: block; background: var(--app-bg); }
+.product-frame img { width: 100%; height: auto; display: block; }
 .hero-caption { margin: 1rem 0 0; font-size: 0.8125rem; color: var(--ink-3); }
 
 
@@ -857,21 +856,18 @@ h2 span { color: var(--ink-3); }
 /* ---------------- shots ---------------- */
 .shot {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   margin: 0;
   padding: 0;
   border-radius: var(--radius);
   border: 1px solid var(--line);
-  background: #fff;
+  background: transparent;
   box-shadow: var(--shadow-card);
   overflow: hidden;
-  aspect-ratio: 16 / 10;
 }
-.shot img { width: 100%; height: 100%; object-fit: contain; display: block; background: var(--app-bg); }
+.shot img { width: 100%; height: auto; display: block; }
 .shot.is-dark {
-  background: var(--app-bg);
+  background: transparent;
   border-color: rgba(24, 24, 27, 0.16);
   box-shadow: 0 24px 50px -34px rgba(24, 24, 27, 0.5), 0 1px 2px rgba(24, 24, 27, 0.06);
 }

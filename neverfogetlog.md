@@ -1,3 +1,4 @@
+2026-12-01 | change | docs 截图框去 16/10+contain 黑边，按图片自然宽高比；缓存戳 ?v=20261201d
 2026-12-01 | change | docs 真机截图替换 CSS 示意：hero/mission-map/launcher/windows/settings（COCKPIT_DEMO 脱敏）；缓存戳 ?v=20261201c；截图 object-fit:contain
 2026-12-01 | change | Pages 切换到 VendBase 版式：site-v2 → docs（旧深色版删除，见 git 历史）；缓存戳 styles.css/app.js?v=20261201b；下载包去重为 docs/download 一份
 2026-11-30 | change | 新增 site-v2/ 产品页（VendBase 版式 + 本产品内容）：浅色版式/深色产品界面、薄荷氛围光+颗粒、22px 卡片；首屏改为 CSS 重建的驾驶舱窗口示意（侧栏+KPI+POI+风场地信标+实时动态），不再使用含国界标注的底图截图（合规）；四标签能力区、⌘K 指令区、下载区+权限表、四组功能清单、深浅色切换；docs/ 旧版保持不变
