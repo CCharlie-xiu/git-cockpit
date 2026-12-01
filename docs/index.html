@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&display=swap" rel="stylesheet" />
 <script>document.documentElement.classList.add("js");</script>
-<link rel="stylesheet" href="styles.css?v=20261201f" />
+<link rel="stylesheet" href="styles.css?v=20261201g" />
 <style>html{background:#fafafa}</style>
 </head>
 <body>
@@ -79,7 +79,36 @@
   </div>
 
   <div class="hero-shot-wrap" data-reveal style="--d:480ms">
-    <figure class="product-frame">
+    <figure class="product-frame" data-skeleton>
+      <div class="sk-hero" aria-hidden="true">
+        <div class="sk-rail">
+          <span class="sk-dot"></span><span class="sk-dot"></span><span class="sk-dot"></span>
+          <span class="sk-dot"></span><span class="sk-dot"></span>
+        </div>
+        <div class="sk-col">
+          <div class="sk-kpi"><span></span><span></span><span></span></div>
+          <span class="sk-line lg"></span>
+          <div class="sk-row"><i></i><span class="sk-line md"></span></div>
+          <div class="sk-row"><i></i><span class="sk-line md"></span></div>
+          <div class="sk-row"><i></i><span class="sk-line sm"></span></div>
+          <div class="sk-row"><i></i><span class="sk-line md"></span></div>
+          <div class="sk-row"><i></i><span class="sk-line sm"></span></div>
+        </div>
+        <div class="sk-map">
+          <span class="sk-pulse" style="left:31%;top:41%"></span>
+          <span class="sk-pulse" style="left:47%;top:29%"></span>
+          <span class="sk-pulse" style="left:58%;top:56%"></span>
+        </div>
+        <div class="sk-col">
+          <span class="sk-line lg"></span>
+          <span class="sk-line md"></span>
+          <span class="sk-line sm"></span>
+          <span class="sk-line md"></span>
+          <span class="sk-line sm"></span>
+          <span class="sk-line md"></span>
+        </div>
+        <span class="sk-shimmer"></span>
+      </div>
       <picture>
         <source srcset="assets/hero-window.webp" type="image/webp" />
         <img
@@ -89,6 +118,7 @@
           alt="Git 驾驶舱真机界面：左侧 POI 落点与 KPI，中部暗色底图信标与风场，右侧实时提交动态"
           decoding="async"
           fetchpriority="high"
+          data-hero-shot
         />
       </picture>
     </figure>
@@ -375,21 +405,23 @@
         <div><dt>架构</dt><dd>Universal</dd></div>
       </dl>
 
-      <div class="install">
-        <div class="install-head">
+      <details class="install" id="install-help">
+        <summary class="install-head">
           <span class="install-badge" aria-hidden="true">
             <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 6.5v4.2M10 13.6v.4"/><path d="M8.6 3.4 2.9 15.1a1.2 1.2 0 0 0 1.1 1.8h12a1.2 1.2 0 0 0 1.1-1.8L11.4 3.4a1.6 1.6 0 0 0-2.8 0Z"/></svg>
           </span>
-          <strong>首次打开提示（Gatekeeper）</strong>
-        </div>
-        <div class="install-grid">
+          <strong>打不开？展开 Gatekeeper 与授权说明</strong>
+          <span class="install-chev" aria-hidden="true"></span>
+        </summary>
+        <div class="install-grid" data-progressive>
           <div class="install-steps">
             <p>若系统提示无法打开：打开「系统设置 → 隐私与安全性」，选择「仍要打开」。</p>
             <p>或在终端清一次隔离属性：</p>
-            <div class="code">
+            <div class="code" data-field>
               <code id="xattr-cmd">xattr -cr "/Applications/git驾驶舱.app"</code>
-              <button type="button" class="copy" data-copy="xattr-cmd">复制</button>
+              <button type="button" class="copy" data-copy="xattr-cmd" aria-describedby="copy-status">复制</button>
             </div>
+            <p class="field-status" id="copy-status" role="status" aria-live="polite"></p>
           </div>
           <aside class="perm">
             <p class="perm-title">授权说明</p>
@@ -399,7 +431,7 @@
             </ul>
           </aside>
         </div>
-      </div>
+      </details>
     </div>
 
     <div class="table-wrap reveal">
@@ -532,6 +564,6 @@
   </div>
 </footer>
 
-<script src="app.js?v=20261201f"></script>
+<script src="app.js?v=20261201g"></script>
 </body>
 </html>

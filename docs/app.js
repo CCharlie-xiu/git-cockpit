@@ -55,6 +55,22 @@
     }
   });
 
+  /* ---------------- hero skeleton ---------------- */
+  const heroFrame = document.querySelector("[data-skeleton]");
+  const heroShot = document.querySelector("[data-hero-shot]");
+  function markHeroReady() {
+    heroFrame?.classList.add("is-ready");
+  }
+  if (heroShot) {
+    if (heroShot.complete && heroShot.naturalWidth > 0) markHeroReady();
+    else {
+      heroShot.addEventListener("load", markHeroReady, { once: true });
+      heroShot.addEventListener("error", markHeroReady, { once: true });
+    }
+  } else {
+    markHeroReady();
+  }
+
   /* ---------------- reveal ---------------- */
   const revealables = document.querySelectorAll("[data-reveal], .reveal");
   if ("IntersectionObserver" in window && !reduce.matches) {
@@ -201,18 +217,28 @@
     });
   }
 
-  /* ---------------- 复制命令 ---------------- */
+  /* ---------------- 复制命令（行内实时反馈） ---------------- */
   document.querySelectorAll("[data-copy]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const el = document.getElementById(btn.getAttribute("data-copy") || "");
       if (!el) return;
+      const status = document.getElementById(btn.getAttribute("aria-describedby") || "")
+        || btn.closest("[data-field]")?.parentElement?.querySelector(".field-status");
       const label = btn.textContent;
       try {
         await navigator.clipboard.writeText((el.textContent || "").trim());
         btn.textContent = "已复制";
         btn.classList.add("is-done");
+        if (status) {
+          status.textContent = "已复制到剪贴板 · 可直接粘贴进终端";
+          status.classList.remove("is-error");
+        }
       } catch (_) {
         btn.textContent = "复制失败";
+        if (status) {
+          status.textContent = "复制失败 · 请手动选中命令";
+          status.classList.add("is-error");
+        }
       }
       setTimeout(() => {
         btn.textContent = label;
