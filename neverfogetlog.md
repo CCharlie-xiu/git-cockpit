@@ -1,3 +1,4 @@
+2026-12-01 | change | docs 能力区转场：blur/scale 仅作用左侧截图，右侧文案独立 stagger；缓存戳 ?v=20261201f
 2026-12-01 | change | docs 能力区动效：Tab 弹簧胶囊、分栏 blur-fade 错峰、文案 stagger、地图脉冲/飞线/抽屉入场、截图 1–2° 视差、链接下划线；缓存戳 ?v=20261201e
 2026-12-01 | change | docs 截图框去 16/10+contain 黑边，按图片自然宽高比；缓存戳 ?v=20261201d
 2026-12-01 | change | docs 真机截图替换 CSS 示意：hero/mission-map/launcher/windows/settings（COCKPIT_DEMO 脱敏）；缓存戳 ?v=20261201c；截图 object-fit:contain
