@@ -1,0 +1,143 @@
+(() => {
+  "use strict";
+
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  /* ---------------- nav ---------------- */
+  const nav = document.getElementById("nav");
+  let raf = 0;
+  function onScroll() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      nav.classList.toggle("is-stuck", window.scrollY > 12);
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ---------------- mobile menu ---------------- */
+  const menuBtn = document.getElementById("menu-btn");
+  const menu = document.getElementById("mobile-menu");
+  if (menu) menu.hidden = false;
+
+  function setMenu(open) {
+    menuBtn.setAttribute("aria-expanded", String(open));
+    menuBtn.setAttribute("aria-label", open ? "关闭菜单" : "打开菜单");
+    menu.classList.toggle("is-open", open);
+  }
+  if (menuBtn && menu) {
+    menuBtn.addEventListener("click", () =>
+      setMenu(menuBtn.getAttribute("aria-expanded") !== "true")
+    );
+    menu.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setMenu(false)));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") setMenu(false);
+    });
+    window.addEventListener("resize", () => {
+      if (window.innerWidth > 860) setMenu(false);
+    });
+  }
+
+  /* ---------------- theme ---------------- */
+  const themeBtn = document.getElementById("theme-btn");
+  const root = document.documentElement;
+  const stored = localStorage.getItem("gc-theme");
+  if (stored === "dark") root.setAttribute("data-theme", "dark");
+  themeBtn?.addEventListener("click", () => {
+    const dark = root.getAttribute("data-theme") === "dark";
+    if (dark) {
+      root.removeAttribute("data-theme");
+      localStorage.setItem("gc-theme", "light");
+    } else {
+      root.setAttribute("data-theme", "dark");
+      localStorage.setItem("gc-theme", "dark");
+    }
+  });
+
+  /* ---------------- reveal ---------------- */
+  const revealables = document.querySelectorAll("[data-reveal], .reveal");
+  if ("IntersectionObserver" in window && !reduce.matches) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add("is-in");
+          io.unobserve(entry.target);
+        });
+      },
+      { rootMargin: "0px 0px -8% 0px", threshold: 0.05 }
+    );
+    revealables.forEach((el) => io.observe(el));
+  } else {
+    revealables.forEach((el) => el.classList.add("is-in"));
+  }
+
+  /* ---------------- tabs ---------------- */
+  const tabs = Array.from(document.querySelectorAll(".tab"));
+  const panels = Array.from(document.querySelectorAll(".panel-grid"));
+
+  function activate(id, focus) {
+    tabs.forEach((tab) => {
+      const on = tab.getAttribute("aria-controls") === id;
+      tab.classList.toggle("is-on", on);
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+      tab.tabIndex = on ? 0 : -1;
+      if (on && focus) tab.focus({ preventScroll: true });
+    });
+    panels.forEach((panel) => {
+      const on = panel.id === id;
+      panel.classList.toggle("is-on", on);
+      panel.hidden = !on;
+    });
+  }
+
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => activate(tab.getAttribute("aria-controls")));
+    tab.addEventListener("keydown", (e) => {
+      const last = tabs.length - 1;
+      let next = null;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") next = i === last ? 0 : i + 1;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = i === 0 ? last : i - 1;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = last;
+      if (next === null) return;
+      e.preventDefault();
+      activate(tabs[next].getAttribute("aria-controls"), true);
+    });
+  });
+
+  /* ---------------- 复制命令 ---------------- */
+  document.querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const el = document.getElementById(btn.getAttribute("data-copy") || "");
+      if (!el) return;
+      const label = btn.textContent;
+      try {
+        await navigator.clipboard.writeText((el.textContent || "").trim());
+        btn.textContent = "已复制";
+        btn.classList.add("is-done");
+      } catch (_) {
+        btn.textContent = "复制失败";
+      }
+      setTimeout(() => {
+        btn.textContent = label;
+        btn.classList.remove("is-done");
+      }, 1400);
+    });
+  });
+
+  /* ---------------- smooth anchor scroll ---------------- */
+  document.querySelectorAll('a[href^="#"]').forEach((link) => {
+    link.addEventListener("click", (e) => {
+      const id = link.getAttribute("href");
+      if (id === "#" || id.length < 2) return;
+      const target = document.querySelector(id);
+      e.preventDefault();
+      if (!target) return; // 未实现的目标保持无跳转
+      target.scrollIntoView({ behavior: reduce.matches ? "auto" : "smooth", block: "start" });
+      history.replaceState(null, "", id);
+      setMenu(false);
+    });
+  });
+})();
